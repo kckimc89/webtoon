@@ -55,7 +55,7 @@ function heroSrc(id,emotion){if(HQ[id+'|'+emotion])return HQ[id+'|'+emotion];try
 if(typeof premiumPrincessImages!=='undefined'&&premiumPrincessImages[id]?.base)return premiumPrincessImages[id].base;
 const hero=heroes.find(q=>q.id===id);return hero?princessThumb(hero):null}catch(e){console.warn(e);return null}}
 function propSrc(key){try{return typeof premiumPropImages!=='undefined'?premiumPropImages[key]:null}catch(e){return null}}
-function layerName(e){if(e.isDrawingBackground)return '🖼 그림판 배경';if(e.traceGuide)return '✍️ 따라그리기 선';if(e.premiumKey)return '💎 '+e.premiumKey;if(e.origin)return (names[e.origin]||'주인공')+' · '+(e.expression||'기뻐요');if(e.kind==='shape')return (shapeNames[e.shape]||'도형')+' 도형';return e.comicCutout?'🎨 내가 그린 주인공':e.template?'연습 밑그림':'가져온 그림'}
+function layerName(e){if(e.isDrawingBackground)return '🖼 그림판 배경';if(e.traceGroup)return '✍️ 따라선 묶음 ('+e.traceGroup.length+'개)';if(e.traceGuide)return '✍️ 따라그리기 선';if(e.premiumKey)return '💎 '+e.premiumKey;if(e.origin)return (names[e.origin]||'주인공')+' · '+(e.expression||'기뻐요');if(e.kind==='shape')return (shapeNames[e.shape]||'도형')+' 도형';return e.comicCutout?'🎨 내가 그린 주인공':e.template?'연습 밑그림':'가져온 그림'}
 function activeCutoutElement(){const e=selected();return e&&e.kind==='image'&&e.comicCutout?e:null}
 function selectedImageElement(){const e=selected();return e&&e.kind==='image'?e:null}
 async function elementImage(e){
@@ -74,6 +74,7 @@ function preciseAction(){return precise?.action||'crop'}
 function preciseUi(){
  const title=$('dwPreciseTitle'),help=$('dwPreciseHelp'),done=$('dwPreciseDone'),show=$('dwPreciseShow'),preview=$('dwPrecisePreviewImage');
  const trace=preciseAction()==='trace';
+ const home=$(precise&&!trace?'dwCropPanelHome':'dwTracePanelHome');for(const id of ['dwPreciseTools','dwPrecisePreview'])if($(id).parentElement!==home)home.append($(id));
  $('dwTraceSettings').hidden=!trace;traceInkLabel();
  if(title)title.textContent=trace?'✍️ 범위 안 따라선 만들기':'✂ 펜슬 정밀 오리기';
  if(help)help.textContent=trace
@@ -115,14 +116,14 @@ async function traceOutlineCanvas(session){
  const source=cv(),g=source.getContext('2d',{willReadFrequently:true});drawImageElementToCanvas(g,e,im);
  const mask=cv(),m=mask.getContext('2d');m.beginPath();m.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))m.lineTo(p.x,p.y);m.closePath();m.fill();
  const allowed=m.getImageData(0,0,W,H).data,raw=g.getImageData(0,0,W,H).data,n=W*H;
- const level=$('dwTraceLevel').value,clean=$('dwTraceClean').checked,color=ink,width=thick;
+ const level=$('dwTraceLevel').value,clean=$('dwTraceClean').checked,color=ink,width=Math.min(thick,level==='detail'?4:level==='basic'?6:thick);
  const a=new Float32Array(n),r=new Float32Array(n),b=new Float32Array(n),c=new Float32Array(n);
  for(let j=0;j<n;j++){const i=j*4,op=raw[i+3]/255;a[j]=raw[i+3];r[j]=raw[i]*op+255*(1-op);b[j]=raw[i+1]*op+255*(1-op);c[j]=raw[i+2]*op+255*(1-op);}
  // Smooth colors before detecting edges. Stronger smoothing suppresses texture.
  function blur(v,rad){let tmp=new Float32Array(n),out=new Float32Array(n);for(let y=0;y<H;y++){let sum=0;for(let x=-rad;x<=rad;x++)sum+=v[y*W+Math.max(0,x)];for(let x=0;x<W;x++){tmp[y*W+x]=sum/(2*rad+1);sum+=v[y*W+Math.min(W-1,x+rad+1)]-v[y*W+Math.max(0,x-rad)];}}for(let x=0;x<W;x++){let sum=0;for(let y=-rad;y<=rad;y++)sum+=tmp[Math.max(0,y)*W+x];for(let y=0;y<H;y++){out[y*W+x]=sum/(2*rad+1);sum+=tmp[Math.min(H-1,y+rad+1)*W+x]-tmp[Math.max(0,y-rad)*W+x];}}return out;}
  const radius=level==='detail'?1:2,channels=[blur(r,radius),blur(b,radius),blur(c,radius)],aa=blur(a,1),mag=new Float32Array(n),dir=new Uint8Array(n),edge=new Uint8Array(n);
  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;let gx=0,gy=0,best=0;for(const v of channels){const dx=v[i+1]-v[i-1],dy=v[i+W]-v[i-W],z=dx*dx+dy*dy;if(z>best){best=z;gx=dx;gy=dy;}}const dx=aa[i+1]-aa[i-1],dy=aa[i+W]-aa[i-W],z=dx*dx+dy*dy;if(z>best||level==='outer'){best=z;gx=dx;gy=dy;}mag[i]=Math.sqrt(best);const angle=(Math.atan2(gy,gx)*180/Math.PI+180)%180;dir[i]=Math.round(angle/45)%4;}
- const threshold=level==='outer'?18:level==='basic'?23:13,offset=[1,W+1,W,W-1];
+ const threshold=level==='outer'?18:level==='basic'?30:20,offset=[1,W+1,W,W-1];
  for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x,d=offset[dir[i]],v=mag[i];if(v>=threshold&&v>=mag[i-d]&&v>mag[i+d]&&allowed[i*4+3]>127)edge[i]=1;}
  if(clean){const seen=new Uint8Array(n),queue=new Int32Array(n),minimum=level==='detail'?5:level==='basic'?12:8;for(let i=0;i<n;i++){if(!edge[i]||seen[i])continue;let head=0,tail=1;queue[0]=i;seen[i]=1;while(head<tail){const k=queue[head++],x=k%W,y=(k/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;const j=yy*W+xx;if(edge[j]&&!seen[j]){seen[j]=1;queue[tail++]=j;}}}if(tail<minimum)for(let j=0;j<tail;j++)edge[queue[j]]=0;}}
  const out=cv(),og=out.getContext('2d');og.fillStyle=color;og.strokeStyle=color;og.lineWidth=width;og.lineCap='round';let count=0;
@@ -134,9 +135,19 @@ async function traceOutlineCanvas(session){
 }
 function trimTrace(out){const d=out.getContext('2d').getImageData(0,0,W,H).data;let l=W,r=-1,t=H,b=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>0){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}if(r<l)throw Error('선택 범위에 선이 없어요.');const c=document.createElement('canvas');c.width=r-l+1;c.height=b-t+1;c.getContext('2d').drawImage(out,l,t,c.width,c.height,0,0,c.width,c.height);return {out:c,x:l+c.width/2,y:t+c.height/2,w:c.width,h:c.height};}
 function traceObjects(){return els.filter(e=>e.traceGuide&&e.visible!==false)}
+// Keep original member images and transforms in the saved group record.
+function traceBounds(items){let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;for(const e of items){const a=e.rotation||0,dx=(Math.abs(Math.cos(a))*e.w+Math.abs(Math.sin(a))*e.h)/2,dy=(Math.abs(Math.sin(a))*e.w+Math.abs(Math.cos(a))*e.h)/2;l=Math.min(l,e.x-dx);r=Math.max(r,e.x+dx);t=Math.min(t,e.y-dy);b=Math.max(b,e.y+dy);}return {l,t,w:Math.max(1,r-l),h:Math.max(1,b-t)}}
 async function mergeTraceObjects(){
- if(precise||cutoutEdit)return msg('현재 편집을 먼저 끝내 주세요.');const items=traceObjects();if(items.length<2)return msg('보이는 따라선이 두 개 이상 필요해요.');if(!confirm('보이는 따라선 '+items.length+'개를 하나로 합칠까요?'))return;
- const refs=els;await Promise.all(items.map(elementImage));if(els!==refs||precise)return;const out=cv(),g=out.getContext('2d');items.forEach(e=>drawEl(g,e));const merged=trimTrace(out);remember();els=els.filter(e=>!items.includes(e));items.forEach(e=>cache.delete(e.id));const n={id:eId(),kind:'image',src:merged.out.toDataURL(),x:merged.x,y:merged.y,w:merged.w,h:merged.h,rotation:0,flip:false,opacity:1,visible:true,locked:false,aboveInk:false,traceGuide:true};els.push(n);cache.set(n.id,merged.out);sel=n.id;setMode('select');msg('따라선을 하나로 합쳤어요.');
+ if(precise||cutoutEdit)return msg('현재 편집을 먼저 끝내 주세요.');const items=traceObjects();if(items.some(e=>e.traceGroup))return msg('기존 묶음을 먼저 풀어 주세요.');if(items.length<2)return msg('보이는 따라선이 두 개 이상 필요해요.');if(!confirm('보이는 따라선을 하나로 묶을까요? 나중에 풀 수 있어요.'))return;
+ const refs=els;await Promise.all(items.map(elementImage));if(els!==refs||precise)return;
+ const box=traceBounds(items),out=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(box.w,box.h));out.width=Math.ceil(box.w*scale);out.height=Math.ceil(box.h*scale);const g=out.getContext('2d');g.scale(out.width/box.w,out.height/box.h);g.translate(-box.l,-box.t);items.forEach(e=>drawEl(g,e));
+ const members=items.map(e=>({...clone(e),x:e.x-box.l-box.w/2,y:e.y-box.t-box.h/2}));remember();els=els.filter(e=>!items.includes(e));items.forEach(e=>cache.delete(e.id));const n={id:eId(),kind:'image',src:out.toDataURL(),x:box.l+box.w/2,y:box.t+box.h/2,w:box.w,h:box.h,rotation:0,flip:false,opacity:1,visible:true,locked:false,aboveInk:false,traceGuide:true,traceGroup:members,groupW:box.w,groupH:box.h};els.push(n);cache.set(n.id,out);sel=n.id;setMode('select');msg('따라선을 묶었어요. 저장 후에도 묶기 해제가 가능해요.');
+}
+async function ungroupTrace(){
+ const e=selected();if(precise||!e?.traceGroup)return;const members=clone(e.traceGroup),sx=e.w/e.groupW*(e.flip?-1:1),sy=e.h/e.groupH,a=e.rotation||0,co=Math.cos(a),si=Math.sin(a);const images=await Promise.all(members.map(q=>imload(q.src)));if(selected()!==e||precise)return;
+ // Render each member independently through the group affine transform, including non-uniform scaling.
+ const result=members.map((q,i)=>{const ca=Math.cos(q.rotation||0),sa=Math.sin(q.rotation||0),fx=q.flip?-1:1;const A=(co*sx*ca-si*sy*sa)*fx,B=(si*sx*ca+co*sy*sa)*fx,D=co*sx*(-sa)-si*sy*ca,E=si*sx*(-sa)+co*sy*ca;const x=e.x+co*sx*q.x-si*sy*q.y,y=e.y+si*sx*q.x+co*sy*q.y,w=Math.max(1,Math.abs(A)*q.w+Math.abs(D)*q.h),h=Math.max(1,Math.abs(B)*q.w+Math.abs(E)*q.h);const c=document.createElement('canvas'),k=Math.min(2,1600/Math.max(w,h));c.width=Math.ceil(w*k);c.height=Math.ceil(h*k);const g=c.getContext('2d');g.setTransform(c.width/w,0,0,c.height/h,c.width/2,c.height/2);g.transform(A,B,D,E,0,0);g.drawImage(images[i],-q.w/2,-q.h/2,q.w,q.h);const n={...q,id:eId(),src:c.toDataURL(),x,y,w,h,rotation:0,flip:false,opacity:(q.opacity??1)*(e.opacity??1),visible:e.visible!==false,locked:e.locked,aboveInk:e.aboveInk};delete n.traceGroup;delete n.groupW;delete n.groupH;return {n,c};});
+ remember();const pos=els.indexOf(e);els.splice(pos,1,...result.map(v=>v.n));cache.delete(e.id);result.forEach(v=>cache.set(v.n.id,v.c));sel=result[0].n.id;setMode('select');msg('묶기 전의 개별 그림으로 나눴어요.');
 }
 async function commitTraceObject(){
  if(precise||cutoutEdit)return msg('현재 편집을 먼저 끝내 주세요.');const e=selected();if(!e?.traceGuide||e.visible===false)return msg('그림 층 관리에서 확정할 따라선을 선택해 주세요.');if(!confirm('선택한 따라선을 일반 연필 그림으로 확정할까요? 이후 개별 이동은 할 수 없지만 되돌리기는 가능해요.'))return;await elementImage(e);if(selected()!==e||precise)return;remember();drawEl(P,e);els=els.filter(q=>q!==e);cache.delete(e.id);sel=null;setMode('pen');msg('연필 그림으로 확정했어요. 지우개와 연필로 수정할 수 있어요.');
@@ -170,6 +181,7 @@ function beginImageCrop(mode){
  imageActionUi();
 }
 function beginTraceAssist(){
+ $('dwTraceFold').open=true;
  const candidates=els.filter(q=>q.kind==='image'&&q.visible!==false&&!q.isDrawingBackground&&!q.traceGuide);
  let e=selectedImageElement();
  if(!candidates.includes(e))e=candidates.length===1?candidates[0]:null;
@@ -342,7 +354,7 @@ function drawEl(c,e){c.save();c.globalAlpha=e.opacity??1;c.translate(e.x,e.y);c.
 function compose(c,white=false){c.clearRect(0,0,W,H);if(white){c.fillStyle='white';c.fillRect(0,0,W,H)}drawDrawingBackground(c);c.drawImage(under,0,0);els.forEach(e=>{if(!e.isDrawingBackground&&e.visible!==false&&!e.aboveInk)drawEl(c,e)});c.drawImage(paint,0,0);els.forEach(e=>{if(e.visible!==false&&e.aboveInk)drawEl(c,e)})}
 function selected(){return els.find(e=>e.id===sel)}
 function setMode(mode){if(mode!=='imageCropLasso'&&precise){releasePreciseLock();precise=null;precisePointer=null;$('dwPrecisePreview').hidden=true;}resetPointerState();tool=mode;document.querySelectorAll('[data-dw-tool]').forEach(b=>b.classList.toggle('active',b.dataset.dwTool===mode));render()}
-function listLayers(){const root=$('dwLayerList');$('dwTraceManage').hidden=!els.some(e=>e.traceGuide)||!!precise;$('dwTraceMerge').disabled=traceObjects().length<2;$('dwTraceCommit').disabled=!selected()?.traceGuide||selected()?.visible===false;root.replaceChildren();if(!els.length){root.textContent='그림을 추가하면 이곳에서 각각 선택할 수 있어요.';return}for(const e of [...els].reverse()){
+function listLayers(){const root=$('dwLayerList');$('dwTraceManage').hidden=!els.some(e=>e.traceGuide)||!!precise;$('dwTraceMerge').disabled=traceObjects().length<2;$('dwTraceUngroup').disabled=!selected()?.traceGroup;$('dwTraceCommit').disabled=!selected()?.traceGuide||selected()?.visible===false;root.replaceChildren();if(!els.length){root.textContent='그림을 추가하면 이곳에서 각각 선택할 수 있어요.';return}for(const e of [...els].reverse()){
  const row=document.createElement('div');if(precise)row.style.pointerEvents='none';row.className='dw-layer-row'+(sel===e.id?' selected':'');const nm=document.createElement('button');nm.type='button';nm.className='dw-layer-name';nm.textContent=layerName(e);nm.onclick=()=>{if(e.isDrawingBackground)return msg('그림판 배경 메뉴에서 관리해 주세요.');sel=e.id;setMode('select')};row.append(nm);
  const add=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='dw-layer-action';b.textContent=label;b.onclick=act;row.append(b)};
  add(e.visible===false?'보기':'숨기기',()=>{remember();e.visible=e.visible===false;render()});if(e.isDrawingBackground){add('지우기',()=>clearDrawingBackground());root.append(row);continue;}add(e.locked?'풀기':'잠그기',()=>{remember();e.locked=!e.locked;render()});add('앞으로',()=>{sel=e.id;order(1)});add('뒤로',()=>{sel=e.id;order(-1)});add('지우기',()=>remove(e.id));root.append(row)
@@ -748,7 +760,7 @@ $('dwPreciseShow').onclick=()=>preciseFinish(true);$('dwPreciseDone').onclick=()
 if($('dwCropImageFree'))$('dwCropImageFree').onclick=()=>beginImageCrop('imageCropLasso');
 if($('dwCropImageRect'))$('dwCropImageRect').onclick=()=>beginImageCrop('imageCropRect');
 if($('dwTraceAssist'))$('dwTraceAssist').onclick=()=>beginTraceAssist();
-$('dwTraceMerge').onclick=()=>mergeTraceObjects().catch(e=>msg(e.message));$('dwTraceCommit').onclick=()=>commitTraceObject().catch(e=>msg(e.message));
+$('dwTraceUngroup').onclick=()=>ungroupTrace().catch(e=>msg(e.message));$('dwTraceMerge').onclick=()=>mergeTraceObjects().catch(e=>msg(e.message));$('dwTraceCommit').onclick=()=>commitTraceObject().catch(e=>msg(e.message));
 for(const id of ['dwTraceLevel','dwTraceClean'])$(id).onchange=()=>{$('dwPrecisePreview').hidden=true;};
 if($('dwFinishCrop'))$('dwFinishCrop').onclick=()=>finishImageCrop(true);
 if($('dwSetSelectedAsBg'))$('dwSetSelectedAsBg').onclick=()=>setSelectedImageAsBackground().catch(e=>msg('배경 적용 실패: '+e.message));
