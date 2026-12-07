@@ -129,13 +129,13 @@ function traceOutlineCanvas(src){
  og.putImageData(base,0,0);
  return out;
 }
-async function preciseFinish(preview){if(preciseBusy||precisePointer!==null)return;preciseBusy=true;imageActionUi();try{const q=await preciseResult();if(precise!==q.session)return;const trace=preciseAction()==='trace';const art=trace?traceOutlineCanvas(q.out):q.out;const src=art.toDataURL('image/png');if(preview){$('dwPrecisePreviewImage').src=src;$('dwPrecisePreview').hidden=false;return}releasePreciseLock();remember();if(trace){const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:q.e.rotation||0,flip:!!q.e.flip,opacity:1,visible:true,locked:false,aboveInk:false,traceGuide:true};els.push(n);cache.set(n.id,art);sel=n.id;preciseCancel();msg('선택한 범위 안에 따라 그릴 윤곽선을 새 그림으로 넣었어요. 필요 없으면 지우기 버튼으로 지울 수 있어요.');}else{if(!q.e.isDrawingBackground)q.e.visible=false;const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:q.e.rotation||0,flip:!!q.e.flip,opacity:1,visible:true,locked:false,aboveInk:!!q.e.aboveInk};els.push(n);cache.set(n.id,q.out);sel=n.id;preciseCancel();msg('오려낸 그림을 추가했어요. 원본은 보존했어요.')}}catch(e){msg(e.message)}finally{preciseBusy=false;imageActionUi()}}
+async function preciseFinish(preview){if(preciseBusy||precisePointer!==null)return;preciseBusy=true;imageActionUi();try{const q=await preciseResult();if(precise!==q.session)return;const trace=preciseAction()==='trace';const art=trace?traceOutlineCanvas(q.out):q.out;const src=art.toDataURL('image/png');if(preview){$('dwPrecisePreviewImage').src=src;$('dwPrecisePreview').hidden=false;return}releasePreciseLock();remember();if(trace){const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:q.e.rotation||0,flip:!!q.e.flip,opacity:1,visible:true,locked:false,aboveInk:false,traceGuide:true};els.push(n);cache.set(n.id,art);sel=n.id;preciseCancel();sel=q.e.id;setMode('pen');msg('선택한 범위 안에 따라 그릴 윤곽선을 새 그림으로 넣었어요. 필요 없으면 지우기 버튼으로 지울 수 있어요.');}else{if(!q.e.isDrawingBackground)q.e.visible=false;const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:q.e.rotation||0,flip:!!q.e.flip,opacity:1,visible:true,locked:false,aboveInk:!!q.e.aboveInk};els.push(n);cache.set(n.id,q.out);sel=n.id;preciseCancel();msg('오려낸 그림을 추가했어요. 원본은 보존했어요.')}}catch(e){msg(e.message)}finally{preciseBusy=false;imageActionUi()}}
 function imageActionUi(){
  const chosen=selectedImageElement(),cropping=(tool==='imageCropRect'||tool==='imageCropLasso');
  const free=$('dwCropImageFree'),rect=$('dwCropImageRect'),traceBtn=$('dwTraceAssist'),done=$('dwFinishCrop'),bg=$('dwSetSelectedAsBg'),reg=$('dwRegisterBg'),status=$('dwImageActionStatus');
  if(free)free.disabled=!chosen||!!precise;
  if(rect)rect.disabled=!chosen||!!precise;
- if(traceBtn)traceBtn.disabled=!chosen||!!precise;
+ if(traceBtn){traceBtn.disabled=!!precise;traceBtn.classList.toggle('active',preciseAction()==='trace');}
  if(bg)bg.disabled=!chosen||!!precise;
  if(reg)reg.disabled=!chosen||!!precise;
  if(done)done.hidden=tool!=='imageCropRect';
@@ -158,8 +158,13 @@ function beginImageCrop(mode){
  imageActionUi();
 }
 function beginTraceAssist(){
- const e=selectedImageElement();
- if(!e||e.isDrawingBackground)return msg('먼저 주인공이나 가져온 그림을 하나 선택해 주세요.');
+ const candidates=els.filter(q=>q.kind==='image'&&q.visible!==false&&!q.isDrawingBackground&&!q.traceGuide);
+ let e=selectedImageElement();
+ if(!candidates.includes(e))e=candidates.length===1?candidates[0]:null;
+ if(!e)return msg(candidates.length?'선택·이동 또는 그림 층 관리에서 밑그림 하나를 먼저 선택해 주세요.':'주인공이나 가져온 그림을 먼저 추가해 주세요.');
+ sel=e.id;
+ panMode=false;panPointer=null;navTouches.clear();pinch=null;
+ if(panButton){panButton.setAttribute('aria-pressed','false');panButton.textContent='✋ 확대 화면 이동';}
  if(cutoutEdit)return msg('주인공 부분 수정을 먼저 끝내 주세요.');
  if(precise)return msg('지금 진행 중인 정밀 선택을 먼저 끝내 주세요.');
  precise={id:e.id,strokes:[],wasLocked:!!e.locked,action:'trace'};

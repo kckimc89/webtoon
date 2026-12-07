@@ -2183,20 +2183,20 @@ syncEditor=function(){previousSyncEditor();updateQuickControls();};
 
 // C4.5.9: One source of truth for installed version; manifest supplied with each ZIP.
 // A GitHub Pages deployment must publish BOTH index.html and version.json in the same folder.
-const WEBTOON_APP_VERSION='4.5.36.4.16';
+const WEBTOON_APP_VERSION='4.5.36.4.17';
 let latestPublishedVersion=null;
 let initialVersionCheck=true;
 let versionCheckInFlight=false;
 let versionLastChecked=0;
 const VERSION_RELOAD_KEY='webtoon-version-reload-attempt-v1';
 function versionNumbers(v){
- const match=String(v||'').trim().match(/^C?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$/i);
- return match?match.slice(1).map(x=>Number(x||0)):null;
+ const raw=String(v||'').trim().replace(/^C/i,'');
+ return /^\d+(?:\.\d+){2,7}$/.test(raw)?raw.split('.').map(Number):null;
 }
 function compareVersions(a,b){
  const x=versionNumbers(a),y=versionNumbers(b);
  if(!x||!y)return null;
- for(let k=0;k<4;k++)if(x[k]!==y[k])return x[k]>y[k]?1:-1;
+ for(let k=0;k<Math.max(x.length,y.length);k++){const a=x[k]||0,b=y[k]||0;if(a!==b)return a>b?1:-1;}
  return 0;
 }
 function freshAppUrl(version){
@@ -2259,6 +2259,7 @@ async function checkWebtoonVersion(quiet=false,autoOnOpen=false){
    st.textContent='현재 C'+WEBTOON_APP_VERSION+' · 게시 정보 C'+remote+' (index.html보다 오래된 version.json입니다. 두 파일을 함께 게시하세요.)';
   }
  }catch(e){
+  latestPublishedVersion=null;install.hidden=true;
   st.textContent='현재 C'+WEBTOON_APP_VERSION+' · 게시 버전 확인 불가. index.html과 version.json이 같은 폴더에 있는지 확인하세요.';
  }finally{versionCheckInFlight=false;initialVersionCheck=false}
 }
