@@ -36,7 +36,7 @@ html.page-zoom-locked, html.page-zoom-locked body {touch-action:pan-x pan-y;}
 #versionPanel #pageZoomToggle[aria-pressed="true"] {background:#e3f4eb;color:#285d43;}
 </style>
 <meta name="theme-color" content="#fff6fb">
-<title>나만의 웹툰 창작극장 C4.5.36.4.26</title>
+<title>나만의 웹툰 창작극장 C4.5.36.4.27</title>
 <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
 <link rel="icon" type="image/png" href="./icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -501,7 +501,7 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
 @media(min-width:900px){#assemblyMaker .pm-preview canvas{max-height:790px}}
 
 #dwPreciseTools[hidden],#dwPrecisePreview[hidden]{display:none!important}
-/* C4.5.36.4.26 — block unwanted native text selection on the drawing UI only. */
+/* C4.5.36.4.27 — block unwanted native text selection on the drawing UI only. */
 #draw { -webkit-touch-callout:none; }
 #draw :not(input):not(textarea):not([contenteditable]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #draw input,#draw textarea { -webkit-user-select:text;user-select:text;-webkit-touch-callout:default }
@@ -706,7 +706,7 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
     <p>🎬 고화질 캐릭터로 장면마다 달라지는</p>
     <h1>나만의 웹툰 창작극장</h1>
     <p>아이의 상상 → 그림 선택·조합 → 손가락으로 꾸미기</p>
-    <span class="pill">MASTER C4.5.36.4.26 · 그림 자원 활용</span>
+    <span class="pill">MASTER C4.5.36.4.27 · 그림 자원 활용</span>
   </header>
 
   <nav class="tabs">
@@ -719,8 +719,8 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
 <p id="webtoonLoadingNotice" role="status" aria-live="polite" hidden style="margin:10px 0;padding:10px 14px;background:#fff2d9;border-radius:12px;color:#60472b;font-weight:700"></p>
 
   <details class="card" id="versionPanel" style="margin:12px 0;padding:12px 16px">
-    <summary style="font-size:15px;font-weight:800;cursor:pointer">⚙️ 버전 확인·업데이트 <span style="font-weight:500;color:#795b8c">(현재 C4.5.36.4.26)</span></summary>
-    <p class="sub" id="versionStatus" aria-live="polite" style="margin:9px 0">설치된 버전 C4.5.36.4.26 · 최신 버전 확인 전</p>
+    <summary style="font-size:15px;font-weight:800;cursor:pointer">⚙️ 버전 확인·업데이트 <span style="font-weight:500;color:#795b8c">(현재 C4.5.36.4.27)</span></summary>
+    <p class="sub" id="versionStatus" aria-live="polite" style="margin:9px 0">설치된 버전 C4.5.36.4.27 · 최신 버전 확인 전</p>
     <div class="btns version-action-row">
       <button id="checkVersionNow" type="button" class="secondary">🔄 최신 버전 확인</button>
       <button id="pageZoomToggle" type="button" class="secondary" aria-pressed="true">🔒 확대 방지 중 · 해제</button>
@@ -997,7 +997,7 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
         <button type="button" id="dwRedo" class="secondary">↷ 다시하기</button>
       </div>
       <div class="dw-colors" id="dwColors" aria-label="색상 선택"></div>
-      <div class="dw-options"><label>다른 색 <input type="color" id="dwColor" value="#d76eab" aria-label="색 선택"></label><label>굵기 <input type="range" id="dwSize" min="2" max="55" value="11"><output id="dwSizeLabel">11</output></label><label><input id="dwSmartFill" type="checkbox" checked> 빈틈 메워 색칠</label><label><input id="dwShowBackground" type="checkbox" checked> 흰 도화지 보기</label></div>
+      <div class="dw-options"><label>다른 색 <input type="color" id="dwColor" value="#d76eab" aria-label="색 선택"></label><label>굵기 <input type="range" id="dwSize" min="1" max="55" value="11"><output id="dwSizeLabel">11</output></label><label><input id="dwSmartFill" type="checkbox" checked> 빈틈 메워 색칠</label><label><input id="dwShowBackground" type="checkbox" checked> 흰 도화지 보기</label></div>
       <details id="dwObjectDetails" class="dw-object-details" hidden><summary>🎨 선택한 도형 색·밑그림 모습 바꾸기</summary>
       <div id="dwObjectControls" class="dw-object-controls">
         <b>✋ 선택한 그림 조절</b><button type="button" id="dwObjectSmaller">− 작게</button><button type="button" id="dwObjectBigger">＋ 크게</button>
@@ -1506,15 +1506,15 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
     </div>
   </section>
 
-  <div class="footer">나만의 웹툰 창작극장 C4.5.36.4.26 · 그림 자원 활용</div>
+  <div class="footer">나만의 웹툰 창작극장 C4.5.36.4.27 · 그림 자원 활용</div>
 </div>
 <div id="toast"></div>
 
 
 <script defer src="rose-style-assets.js"></script>
 <script defer src="studio-prop-art.js?v=45331"></script>
-<script defer src="app-core.js?v=4536426"></script>
-<script defer src="drawing-workshop.js?v=4536426"></script>
+<script defer src="app-core.js?v=4536427"></script>
+<script defer src="drawing-workshop.js?v=4536427"></script>
 <script defer src="fixed-princess.js?v=4522"></script>
 <script defer src="princess-assembly.js?v=45364"></script>
 </body>

@@ -388,7 +388,7 @@ function drawOnCutout(a,b){
  const la=localPt(e,a),lb=localPt(e,b);
  const ax=(la.x/Math.max(1,e.w)+0.5)*iw, ay=(la.y/Math.max(1,e.h)+0.5)*ih;
  const bx=(lb.x/Math.max(1,e.w)+0.5)*iw, by=(lb.y/Math.max(1,e.h)+0.5)*ih;
- const baseWidth=tool==='brush'?thick*1.8:thick;
+ const baseWidth=tool==='brush'&&thick>1?thick*1.8:thick;
  const scale=((iw/Math.max(1,e.w))+(ih/Math.max(1,e.h)))/2;
  const width=Math.max(1,baseWidth*scale);
  g.save();g.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';
@@ -460,7 +460,7 @@ function hitHandle(e,p){const a=localPt(e,p);if(Math.abs(a.x)<18&&Math.abs(a.y+e
 function canSelect(e){return !!e&&!e.isDrawingBackground&&e.visible!==false&&!e.locked;}
 function pick(p){const current=selected();if(current?.traceGuide&&canSelect(current)&&hit(current,p))return current;for(const e of orderedLayers().reverse())if(canSelect(e)&&hit(e,p))return e;return null}
 function pen(a,b){
- const width=tool==='brush'?thick*1.8:thick,eraser=tool==='eraser';
+ const width=tool==='brush'&&thick>1?thick*1.8:thick,eraser=tool==='eraser';
  if(editingCutout()&&drawOnCutout(a,b))return;
  for(const ctx of (eraser?[P]:[P,L])){
   ctx.save();ctx.globalCompositeOperation=eraser?'destination-out':'source-over';
