@@ -77,6 +77,10 @@ function preciseAction(){return precise?.action||'crop'}
 function preciseUi(){
  const title=$('dwPreciseTitle'),help=$('dwPreciseHelp'),done=$('dwPreciseDone'),show=$('dwPreciseShow'),preview=$('dwPrecisePreviewImage');
  const trace=preciseAction()==='trace';
+ const background=trace&&!!els.find(e=>e.id===precise?.id)?.isDrawingBackground;
+ $('dwTraceHideSource').disabled=background;
+ $('dwTraceHideSource').parentElement.hidden=background;
+ $('dwTraceBgHint').hidden=!background;
  const home=$(precise&&!trace?'dwCropPanelHome':'dwTracePanelHome');for(const id of ['dwPreciseTools','dwPrecisePreview'])if($(id).parentElement!==home)home.append($(id));
  $('dwTraceSettings').hidden=!trace;traceInkLabel();
  if(title)title.textContent=trace?'✍️ 범위 안 따라선 만들기':'✂ 펜슬 정밀 오리기';
@@ -120,25 +124,25 @@ async function traceOutlineCanvas(session){
  const mask=cv(),m=mask.getContext('2d');m.beginPath();m.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))m.lineTo(p.x,p.y);m.closePath();m.fill();
  const level=$('dwTraceLevel').value,clean=$('dwTraceClean').checked,color=ink,width=Math.min(thick,level==='detail'?4:level==='basic'?6:thick);
  const frame={l:Math.max(0,Math.floor(Math.min(...pts.map(p=>p.x)))-8),t:Math.max(0,Math.floor(Math.min(...pts.map(p=>p.y)))-8),r:Math.min(W,Math.ceil(Math.max(...pts.map(p=>p.x)))+8),b:Math.min(H,Math.ceil(Math.max(...pts.map(p=>p.y)))+8)};
- const recipe={source:source.toDataURL(),mask:mask.toDataURL(),frame};
- const q=makeTraceMask(source,mask,frame,level,clean);const art=await styleTraceMask(q,color,width);
+ const recipe={source:source.toDataURL(),mask:mask.toDataURL(),frame,background:!!e.isDrawingBackground};
+ const q=makeTraceMask(source,mask,frame,level,clean,recipe.background);const art=await styleTraceMask(q,color,width);
  return {session,e,out:art,x:(frame.l+frame.r)/2,y:(frame.t+frame.b)/2,w:frame.r-frame.l,h:frame.b-frame.t,traceBase:q.toDataURL(),traceWidth:width,traceColor:color,traceRecipe:recipe,traceLevel:level,traceClean:clean};
 }
-function makeTraceMask(source,mask,frame,level,clean){
+function makeTraceMask(source,mask,frame,level,clean,background=false){
  const allowed=mask.getContext('2d').getImageData(0,0,W,H).data,raw=source.getContext('2d').getImageData(0,0,W,H).data,n=W*H;
  const a=new Float32Array(n),r=new Float32Array(n),b=new Float32Array(n),c=new Float32Array(n);
  for(let j=0;j<n;j++){const i=j*4,op=raw[i+3]/255;a[j]=raw[i+3];r[j]=raw[i]*op+255*(1-op);b[j]=raw[i+1]*op+255*(1-op);c[j]=raw[i+2]*op+255*(1-op);}
  // Smooth colors before detecting edges. Stronger smoothing suppresses texture.
  function blur(v,rad){let tmp=new Float32Array(n),out=new Float32Array(n);for(let y=0;y<H;y++){let sum=0;for(let x=-rad;x<=rad;x++)sum+=v[y*W+Math.max(0,x)];for(let x=0;x<W;x++){tmp[y*W+x]=sum/(2*rad+1);sum+=v[y*W+Math.min(W-1,x+rad+1)]-v[y*W+Math.max(0,x-rad)];}}for(let x=0;x<W;x++){let sum=0;for(let y=-rad;y<=rad;y++)sum+=tmp[Math.max(0,y)*W+x];for(let y=0;y<H;y++){out[y*W+x]=sum/(2*rad+1);sum+=tmp[Math.min(H-1,y+rad+1)*W+x]-tmp[Math.max(0,y-rad)*W+x];}}return out;}
  const radius=level==='detail'?1:2,channels=[blur(r,radius),blur(b,radius),blur(c,radius)],aa=blur(a,1),mag=new Float32Array(n),dir=new Uint8Array(n),edge=new Uint8Array(n);
- for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;let gx=0,gy=0,best=0;for(const v of channels){const dx=v[i+1]-v[i-1],dy=v[i+W]-v[i-W],z=dx*dx+dy*dy;if(z>best){best=z;gx=dx;gy=dy;}}const dx=aa[i+1]-aa[i-1],dy=aa[i+W]-aa[i-W],z=dx*dx+dy*dy;if(z>best||level==='outer'){best=z;gx=dx;gy=dy;}mag[i]=Math.sqrt(best);const angle=(Math.atan2(gy,gx)*180/Math.PI+180)%180;dir[i]=Math.round(angle/45)%4;}
- const threshold=level==='outer'?18:level==='basic'?30:20,offset=[1,W+1,W,W-1];
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;let gx=0,gy=0,best=0;for(const v of channels){const dx=v[i+1]-v[i-1],dy=v[i+W]-v[i-W],z=dx*dx+dy*dy;if(z>best){best=z;gx=dx;gy=dy;}}const dx=aa[i+1]-aa[i-1],dy=aa[i+W]-aa[i-W],z=dx*dx+dy*dy;if(z>best||(level==='outer'&&!background)){best=z;gx=dx;gy=dy;}mag[i]=Math.sqrt(best);const angle=(Math.atan2(gy,gx)*180/Math.PI+180)%180;dir[i]=Math.round(angle/45)%4;}
+ const threshold=level==='outer'?(background?47:18):level==='basic'?30:20,offset=[1,W+1,W,W-1];
  for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x,d=offset[dir[i]],v=mag[i];if(v>=threshold&&v>=mag[i-d]&&v>mag[i+d]&&allowed[i*4+3]>127)edge[i]=1;}
  if(clean){const seen=new Uint8Array(n),queue=new Int32Array(n),minimum=level==='detail'?5:level==='basic'?12:8;for(let i=0;i<n;i++){if(!edge[i]||seen[i])continue;let head=0,tail=1;queue[0]=i;seen[i]=1;while(head<tail){const k=queue[head++],x=k%W,y=(k/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;const j=yy*W+xx;if(edge[j]&&!seen[j]){seen[j]=1;queue[tail++]=j;}}}if(tail<minimum)for(let j=0;j<tail;j++)edge[queue[j]]=0;}}
  const base=document.createElement('canvas');base.width=frame.r-frame.l;base.height=frame.b-frame.t;const bg=base.getContext('2d'),d=bg.createImageData(base.width,base.height);let count=0;for(let y=0;y<base.height;y++)for(let x=0;x<base.width;x++)if(edge[(y+frame.t)*W+x+frame.l]){d.data[(y*base.width+x)*4+3]=255;count++;}if(!count)throw Error('이 범위에 해당 수준의 선이 없어요. 다른 수준을 선택해 주세요.');bg.putImageData(d,0,0);return base;
 }
 async function styleTraceMask(base,color,width){const c=document.createElement('canvas');c.width=base.width;c.height=base.height;const g=c.getContext('2d');const d=base.getContext('2d').getImageData(0,0,base.width,base.height).data;g.fillStyle=color;g.beginPath();for(let i=0;i<d.length;i+=4)if(d[i+3]>0){const j=i/4,x=j%base.width+.5,y=(j/base.width|0)+.5;g.moveTo(x+width/2,y);g.arc(x,y,width/2,0,Math.PI*2);}g.fill();return c;}
-async function regenerateTrace(q,level,clean,color,width){if(!q.traceRecipe)throw Error('이전 버전 따라선은 수준 변경용 원본이 없어요.');const rec=q.traceRecipe;const [im,mi]=await Promise.all([imload(rec.source),imload(rec.mask)]);const source=cv(),mask=cv();source.getContext('2d').drawImage(im,0,0);mask.getContext('2d').drawImage(mi,0,0);let base=makeTraceMask(source,mask,rec.frame,level,clean);let art=await styleTraceMask(base,color,width);if(rec.transforms){for(const tr of rec.transforms){const transform=pic=>{const c=document.createElement('canvas');c.width=tr.cw;c.height=tr.ch;const g=c.getContext('2d');g.setTransform(c.width/tr.w,0,0,c.height/tr.h,c.width/2,c.height/2);g.transform(...tr.matrix);g.drawImage(pic,-tr.qw/2,-tr.qh/2,tr.qw,tr.qh);return c;};base=transform(base);art=transform(art);}}return {...q,src:art.toDataURL(),traceBase:base.toDataURL(),traceLevel:level,traceClean:clean,traceColor:color,traceWidth:width};}
+async function regenerateTrace(q,level,clean,color,width){if(!q.traceRecipe)throw Error('이전 버전 따라선은 수준 변경용 원본이 없어요.');const rec=q.traceRecipe;const [im,mi]=await Promise.all([imload(rec.source),imload(rec.mask)]);const source=cv(),mask=cv();source.getContext('2d').drawImage(im,0,0);mask.getContext('2d').drawImage(mi,0,0);let base=makeTraceMask(source,mask,rec.frame,level,clean,!!rec.background);let art=await styleTraceMask(base,color,width);if(rec.transforms){for(const tr of rec.transforms){const transform=pic=>{const c=document.createElement('canvas');c.width=tr.cw;c.height=tr.ch;const g=c.getContext('2d');g.setTransform(c.width/tr.w,0,0,c.height/tr.h,c.width/2,c.height/2);g.transform(...tr.matrix);g.drawImage(pic,-tr.qw/2,-tr.qh/2,tr.qw,tr.qh);return c;};base=transform(base);art=transform(art);}}return {...q,src:art.toDataURL(),traceBase:base.toDataURL(),traceLevel:level,traceClean:clean,traceColor:color,traceWidth:width};}
 
 function trimTrace(out){const d=out.getContext('2d').getImageData(0,0,W,H).data;let l=W,r=-1,t=H,b=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>0){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}if(r<l)throw Error('선택 범위에 선이 없어요.');const c=document.createElement('canvas');c.width=r-l+1;c.height=b-t+1;c.getContext('2d').drawImage(out,l,t,c.width,c.height,0,0,c.width,c.height);return {out:c,x:l+c.width/2,y:t+c.height/2,w:c.width,h:c.height};}
 function traceObjects(){return els.filter(e=>e.traceGuide&&e.visible!==false)}
@@ -208,16 +212,18 @@ async function traceFillTap(ev){const e=selected(),draft=fillDraft,img=$('dwTrac
 async function commitTraceObject(){
  if(precise||cutoutEdit)return msg('현재 편집을 먼저 끝내 주세요.');const e=selected();if(!e?.traceGuide||e.visible===false)return msg('그림 층 관리에서 확정할 따라선을 선택해 주세요.');if(!confirm('선택한 따라선을 일반 연필 그림으로 확정할까요? 이후 개별 이동은 할 수 없지만 되돌리기는 가능해요.'))return;await elementImage(e);if(selected()!==e||precise)return;remember();drawEl(P,e);els=els.filter(q=>q!==e);cache.delete(e.id);const next=orderedLayers().reverse().find(q=>q.traceGuide&&canSelect(q));sel=next?.id||null;setMode(next?'select':'pen');msg(next?'선택한 따라선만 확정했어요. 다른 따라선은 계속 선택·조절할 수 있어요.':'연필 그림으로 확정했어요. 지우개와 연필로 수정할 수 있어요.');
 }
-async function preciseFinish(preview){if(preciseBusy||precisePointer!==null)return;preciseBusy=true;imageActionUi();try{const trace=preciseAction()==='trace';const q=trace?await traceOutlineCanvas(precise):await preciseResult();if(precise!==q.session)return;const art=q.out;const src=art.toDataURL('image/png');if(preview){$('dwPrecisePreviewImage').src=src;$('dwPrecisePreview').hidden=false;return}releasePreciseLock();remember();if(trace){const hideSource=$('dwTraceHideSource').checked;if(hideSource)q.e.visible=false;const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:0,flip:false,opacity:1,visible:true,locked:false,aboveInk:true,traceGuide:true,traceBase:q.traceBase,traceWidth:q.traceWidth,traceColor:q.traceColor,traceRecipe:q.traceRecipe,traceLevel:q.traceLevel,traceClean:q.traceClean};els.push(n);cache.set(n.id,art);sel=n.id;preciseCancel();setMode('select');msg(hideSource?'따라선을 맨앞에 만들고 밑그림을 숨겼어요. 그림 층 관리에서 다시 볼 수 있어요.':'따라선을 맨앞에 만들었어요. 밑그림은 그대로 남아 있어요.');}else{if(!q.e.isDrawingBackground)q.e.visible=false;const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:q.e.rotation||0,flip:!!q.e.flip,opacity:1,visible:true,locked:false,aboveInk:!!q.e.aboveInk};els.push(n);cache.set(n.id,q.out);sel=n.id;preciseCancel();msg('오려낸 그림을 추가했어요. 원본은 보존했어요.')}}catch(e){msg(e.message)}finally{preciseBusy=false;imageActionUi()}}
+async function preciseFinish(preview){if(preciseBusy||precisePointer!==null)return;preciseBusy=true;imageActionUi();try{const trace=preciseAction()==='trace';const q=trace?await traceOutlineCanvas(precise):await preciseResult();if(precise!==q.session)return;const art=q.out;const src=art.toDataURL('image/png');if(preview){$('dwPrecisePreviewImage').src=src;$('dwPrecisePreview').hidden=false;return}releasePreciseLock();remember();if(trace){const hideSource=!q.e.isDrawingBackground&&$('dwTraceHideSource').checked;if(hideSource)q.e.visible=false;const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:0,flip:false,opacity:1,visible:true,locked:false,aboveInk:true,traceGuide:true,traceBase:q.traceBase,traceWidth:q.traceWidth,traceColor:q.traceColor,traceRecipe:q.traceRecipe,traceLevel:q.traceLevel,traceClean:q.traceClean};els.push(n);cache.set(n.id,art);sel=n.id;preciseCancel();setMode('select');msg(hideSource?'따라선을 맨앞에 만들고 밑그림을 숨겼어요. 그림 층 관리에서 다시 볼 수 있어요.':'따라선을 맨앞에 만들었어요. 밑그림은 그대로 남아 있어요.');}else{if(!q.e.isDrawingBackground)q.e.visible=false;const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:q.e.rotation||0,flip:!!q.e.flip,opacity:1,visible:true,locked:false,aboveInk:!!q.e.aboveInk};els.push(n);cache.set(n.id,q.out);sel=n.id;preciseCancel();msg('오려낸 그림을 추가했어요. 원본은 보존했어요.')}}catch(e){msg(e.message)}finally{preciseBusy=false;imageActionUi()}}
 function imageActionUi(){
  const chosen=selectedImageElement(),cropping=(tool==='imageCropRect'||tool==='imageCropLasso');
  const free=$('dwCropImageFree'),rect=$('dwCropImageRect'),traceBtn=$('dwTraceAssist'),done=$('dwFinishCrop'),bg=$('dwSetSelectedAsBg'),reg=$('dwRegisterBg'),status=$('dwImageActionStatus');
  if(free)free.disabled=!chosen||!!precise;
  if(rect)rect.disabled=!chosen||!!precise;
- if(traceBtn){traceBtn.disabled=!!precise;traceBtn.classList.toggle('active',preciseAction()==='trace');}
+ if(traceBtn){traceBtn.disabled=!!precise;traceBtn.classList.toggle('active',preciseAction()==='trace'&&!els.find(e=>e.id===precise?.id)?.isDrawingBackground);}
  if(bg)bg.disabled=!chosen||!!precise;
  if(reg)reg.disabled=!chosen||!!precise;
  if(done)done.hidden=tool!=='imageCropRect';
+ $('dwTraceBgQuick').disabled=$('dwTraceBg').disabled=!!precise||!drawingBackground()||drawingBackground().visible===false;
+ $('dwTraceBgQuick').classList.toggle('active',preciseAction()==='trace'&&!!els.find(e=>e.id===precise?.id)?.isDrawingBackground);
  const panel=$('dwPreciseTools');if(panel){panel.hidden=tool!=='imageCropLasso';for(const b of panel.querySelectorAll('button'))b.disabled=preciseBusy; $('dwPreciseUndo').disabled=preciseBusy||!precise?.strokes.length;preciseUi();}
  if(status){
   status.textContent=cropping
@@ -236,12 +242,12 @@ function beginImageCrop(mode){
  msg(mode==='imageCropLasso'?'남길 부분을 자유선으로 둘러 그려 주세요.':'남길 부분을 네모로 둘러 주세요.');
  imageActionUi();
 }
-function beginTraceAssist(){
+function beginTraceAssist(source=null){
  $('dwTraceFold').open=true;
- const candidates=els.filter(q=>q.kind==='image'&&q.visible!==false&&!q.isDrawingBackground&&!q.traceGuide);
- let e=selectedImageElement();
+ const candidates=els.filter(q=>q.kind==='image'&&q.visible!==false&&!q.traceGuide);
+ let e=source||selectedImageElement();
  if(!candidates.includes(e))e=candidates.length===1?candidates[0]:null;
- if(!e)return msg(candidates.length?'선택·이동 또는 그림 층 관리에서 밑그림 하나를 먼저 선택해 주세요.':'주인공이나 가져온 그림을 먼저 추가해 주세요.');
+ if(!e)return msg(candidates.length?'선택·이동 또는 그림 층 관리에서 밑그림을 선택하거나 배경에서 따라그리기를 눌러 주세요.':'주인공이나 가져온 그림, 그림판 배경을 먼저 추가해 주세요.');
  sel=e.id;
  panMode=false;panPointer=null;navTouches.clear();pinch=null;
  if(panButton){panButton.setAttribute('aria-pressed','false');panButton.textContent='✋ 확대 화면 이동';}
@@ -328,6 +334,11 @@ function clearDrawingBackground(){
  const bg=drawingBackground();if(!bg)return msg('관리할 새 배경이 없어요. 이전 버전의 배경은 색칠과 합쳐져 있어요.');
  remember();els=els.filter(e=>e!==bg);cache.delete(bg.id);if(sel===bg.id)sel=null;render();msg('배경만 지웠어요. 색칠과 다른 그림은 남아 있어요.');
 }
+function traceDrawingBackground(){
+ const bg=drawingBackground();if(!bg||bg.visible===false)return msg('먼저 배경을 표시해 주세요.');
+ if(precise||cutoutEdit)return msg('현재 편집을 먼저 끝내 주세요.');
+ beginTraceAssist(bg);
+}
 function cropDrawingBackground(){
  const bg=drawingBackground();if(!bg||bg.visible===false)return msg('먼저 배경을 표시해 주세요.');
  if(precise||cutoutEdit)return msg('현재 편집을 먼저 끝내 주세요.');
@@ -411,7 +422,7 @@ function compose(c,white=false){c.clearRect(0,0,W,H);if(white){c.fillStyle='whit
 function selected(){return els.find(e=>e.id===sel)}
 function setMode(mode){if(mode==='select'){panMode=false;panPointer=null;navTouches.clear();pinch=null;if(panButton){panButton.setAttribute('aria-pressed','false');panButton.textContent='✋ 확대 화면 이동';}}if(mode!=='imageCropLasso'&&precise){releasePreciseLock();precise=null;precisePointer=null;$('dwPrecisePreview').hidden=true;}resetPointerState();tool=mode;document.querySelectorAll('[data-dw-tool]').forEach(b=>b.classList.toggle('active',b.dataset.dwTool===mode));render()}
 function listLayers(){traceStyleUi();const root=$('dwLayerList');$('dwTraceManage').hidden=!els.some(e=>e.traceGuide)||!!precise;$('dwTraceMerge').disabled=traceObjects().length<2;$('dwTraceUngroup').disabled=!selected()?.traceGroup;$('dwTraceCommit').disabled=!selected()?.traceGuide||selected()?.visible===false;root.replaceChildren();if(!els.length){root.textContent='그림을 추가하면 이곳에서 각각 선택할 수 있어요.';return}for(const e of orderedLayers().reverse()){
- const row=document.createElement('div');if(precise)row.style.pointerEvents='none';row.className='dw-layer-row'+(sel===e.id?' selected':'');const nm=document.createElement('button');nm.type='button';nm.className='dw-layer-name';nm.textContent=layerName(e);nm.onclick=()=>{if(e.isDrawingBackground)return msg('그림판 배경 메뉴에서 관리해 주세요.');sel=e.id;if(e.traceGuide)$('dwTraceFold').open=true;setMode('select')};row.append(nm);
+ const row=document.createElement('div');if(precise)row.style.pointerEvents='none';row.className='dw-layer-row'+(sel===e.id?' selected':'');const nm=document.createElement('button');nm.type='button';nm.className='dw-layer-name';nm.textContent=layerName(e);nm.onclick=()=>{if(e.isDrawingBackground)return msg('가져온 그림 활용하기에서 배경 따라그리기 또는 배경 오리기를 눌러 주세요.');sel=e.id;if(e.traceGuide)$('dwTraceFold').open=true;setMode('select')};row.append(nm);
  const add=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='dw-layer-action';b.textContent=label;b.onclick=act;row.append(b)};
  add(e.visible===false?'보기':'숨기기',()=>{remember();e.visible=e.visible===false;render()});if(e.isDrawingBackground){add('지우기',()=>clearDrawingBackground());root.append(row);continue;}add(e.locked?'풀기':'잠그기',()=>{remember();e.locked=!e.locked;render()});add('앞으로',()=>{sel=e.id;order(1)});add('뒤로',()=>{sel=e.id;order(-1)});add('지우기',()=>remove(e.id));root.append(row)
  }}
@@ -824,6 +835,8 @@ if($('dwSetSelectedAsBg'))$('dwSetSelectedAsBg').onclick=()=>setSelectedImageAsB
 if($('dwRegisterBg'))$('dwRegisterBg').onclick=()=>registerSelectedAsBackground().catch(e=>msg('배경 등록 실패: '+e.message));
 if($('dwBgToImage'))$('dwBgToImage').onclick=()=>convertBackgroundToImage().catch(e=>msg('배경 그림 가져오기 실패: '+e.message));
 if($('dwCropBg'))$('dwCropBg').onclick=cropDrawingBackground;
+$('dwTraceBg').onclick=traceDrawingBackground;
+$('dwTraceBgQuick').onclick=ev=>{ev.preventDefault();ev.stopPropagation();traceDrawingBackground()};
 if($('dwClearBg'))$('dwClearBg').onclick=()=>clearDrawingBackground();
 function previewPng(){const c=document.createElement('canvas');c.width=1280;c.height=1280;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,1280,1280);g.scale(2,2);compose(g,true);return c.toDataURL('image/png')}
 $('dwExport').onclick=()=>{const a=document.createElement('a');a.href=previewPng();a.download=($('dwName').value.trim()||'내 그림').replace(/[\\/:*?"<>|]/g,'_')+'.png';a.click()};
