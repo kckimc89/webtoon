@@ -36,7 +36,7 @@ html.page-zoom-locked, html.page-zoom-locked body {touch-action:pan-x pan-y;}
 #versionPanel #pageZoomToggle[aria-pressed="true"] {background:#e3f4eb;color:#285d43;}
 </style>
 <meta name="theme-color" content="#fff6fb">
-<title>나만의 웹툰 창작극장 C4.5.36.4.27</title>
+<title>나만의 웹툰 창작극장 C4.5.36.4.29</title>
 <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
 <link rel="icon" type="image/png" href="./icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -501,7 +501,7 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
 @media(min-width:900px){#assemblyMaker .pm-preview canvas{max-height:790px}}
 
 #dwPreciseTools[hidden],#dwPrecisePreview[hidden]{display:none!important}
-/* C4.5.36.4.27 — block unwanted native text selection on the drawing UI only. */
+/* C4.5.36.4.29 — block unwanted native text selection on the drawing UI only. */
 #draw { -webkit-touch-callout:none; }
 #draw :not(input):not(textarea):not([contenteditable]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #draw input,#draw textarea { -webkit-user-select:text;user-select:text;-webkit-touch-callout:default }
@@ -706,11 +706,11 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
     <p>🎬 고화질 캐릭터로 장면마다 달라지는</p>
     <h1>나만의 웹툰 창작극장</h1>
     <p>아이의 상상 → 그림 선택·조합 → 손가락으로 꾸미기</p>
-    <span class="pill">MASTER C4.5.36.4.27 · 그림 자원 활용</span>
+    <span class="pill">MASTER C4.5.36.4.29 · 그림 자원 활용</span>
   </header>
 
   <nav class="tabs">
-    <button class="tab active" data-view="studio">👑 공주 만들기</button>
+    <button class="tab active" data-view="studio">🎨 주인공·소품 만들기</button>
     <button class="tab" data-view="draw">🖍 내 그림 만들기</button>
     <button class="tab" data-view="make">🎨 웹툰 시작</button>
     <button class="tab" data-view="edit">📖 웹툰 꾸미기</button>
@@ -719,19 +719,22 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
 <p id="webtoonLoadingNotice" role="status" aria-live="polite" hidden style="margin:10px 0;padding:10px 14px;background:#fff2d9;border-radius:12px;color:#60472b;font-weight:700"></p>
 
   <details class="card" id="versionPanel" style="margin:12px 0;padding:12px 16px">
-    <summary style="font-size:15px;font-weight:800;cursor:pointer">⚙️ 버전 확인·업데이트 <span style="font-weight:500;color:#795b8c">(현재 C4.5.36.4.27)</span></summary>
-    <p class="sub" id="versionStatus" aria-live="polite" style="margin:9px 0">설치된 버전 C4.5.36.4.27 · 최신 버전 확인 전</p>
+    <summary style="font-size:15px;font-weight:800;cursor:pointer">⚙️ 버전 확인·업데이트 <span style="font-weight:500;color:#795b8c">(현재 C4.5.36.4.29)</span></summary>
+    <p class="sub" id="versionStatus" aria-live="polite" style="margin:9px 0">설치된 버전 C4.5.36.4.29 · 최신 버전 확인 전</p>
     <div class="btns version-action-row">
       <button id="checkVersionNow" type="button" class="secondary">🔄 최신 버전 확인</button>
       <button id="pageZoomToggle" type="button" class="secondary" aria-pressed="true">🔒 확대 방지 중 · 해제</button>
       <button id="installLatestVersion" type="button" class="primary" hidden>⬆️ 새 버전 열기</button>
     </div>
-    <p class="hint" style="margin-top:7px">새 버전을 GitHub에 게시할 때 기존 GitHub 저장소의 그림·스크립트 파일을 절대로 삭제하지 마세요. 이번 수정 ZIP의 <b>파일 2개</b>를 기존 파일이 있는 같은 위치에 게시하세요. 기존 그림·스크립트 파일은 그대로 유지합니다. 앱을 새로 열면 업데이트를 확인합니다. 사용 중에 새 버전이 발견되면 버튼을 눌러 이동할 수 있어요. 작품 저장공간은 초기화하지 않습니다.</p>
+    <p class="hint" style="margin-top:7px">새 버전을 GitHub에 게시할 때 기존 GitHub 저장소의 그림·스크립트 파일을 절대로 삭제하지 마세요. 이번 수정 ZIP의 <b>파일 4개</b>를 기존 파일이 있는 같은 위치에 게시하세요. 기존 그림·스크립트 파일은 그대로 유지합니다. 앱을 새로 열면 업데이트를 확인합니다. 사용 중에 새 버전이 발견되면 버튼을 눌러 이동할 수 있어요. 작품 저장공간은 초기화하지 않습니다.</p>
   </details>
 
 
 
   <section id="studio" class="view active">
+  <div class="card"><h2>🎨 나만의 주인공·소품 만들기</h2><p class="sub">직접 그린 그림, 따라선, 가져온 그림을 조합해서 나만의 주인공과 소품을 만들어요.</p><div class="draw-actions"><button id="assetStart" class="primary" type="button">🖍 그림판에서 만들기</button></div><p class="hint">그림판에서 필요한 그림만 보이게 하고 「하나의 객체 만들기」를 선택하세요. 완성된 객체를 주인공이나 소품으로 보관할 수 있어요.</p></div>
+  <div class="card"><h2>💝 나만의 주인공·소품 보관함</h2><div id="assetStudioList" class="dw-gallery"></div></div>
+  <details class="card"><summary>이전 공주 만들기 · 기존 작품 보존</summary>
   <section class="card pm-maker" id="assemblyMaker" aria-label="고품질 조립식 공주 만들기">
     <h2>🌷 고품질 조립식 공주 만들기</h2>
     <p class="sub">검증을 통과한 꽃빛공주 부품 7개를 사용해 <b>머리와 드레스를 실제로 조립</b>해요. 기존 그림 그리기와 웹툰 기능은 그대로 유지합니다.</p>
@@ -940,7 +943,7 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
     </div>
       </div>
     </details>
-  </section>
+  </details></section>
 
   <section id="draw" class="view">
     <div class="card draw-workshop">
@@ -1045,6 +1048,7 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
           <button type="button" data-dw-action="delete">지우기</button>
           <button type="button" data-dw-action="deselect">선택 해제</button>
         </div>
+      <details class="dw-layer-panel" id="dwAssetFold"><summary>🎨 나만의 주인공·소품 만들기</summary><div class="draw-actions"><button id="dwAssetLasso" type="button">하나의 객체 만들기</button><select id="dwAssetKind" aria-label="보관 종류" style="width:auto"><option value="1">주인공으로</option><option value="2">소품으로</option></select><button id="dwAssetSave" type="button">선택 객체 보관</button></div><p class="hint">필요 없는 그림을 그림층에서 숨긴 뒤 원하는 그림 전체를 둘러 주세요. 배경은 제외돼요.</p><label><input id="dwAssetColorLayer" type="checkbox" checked> 색칠 층도 포함</label><div id="dwAssetPreview" hidden><img id="dwAssetPreviewImage" alt="투명 객체 미리보기" style="max-width:100%;max-height:220px;background:repeating-conic-gradient(#ddd 0% 25%,white 0% 50%) 0 0/16px 16px"><p id="dwAssetHint" class="hint"></p><div class="draw-actions"><button id="dwAssetCopy" type="button">원본 유지하고 객체 만들기</button><button id="dwAssetMerge" type="button" class="primary">하나로 합치기</button></div></div><button id="dwAssetCancel" type="button" hidden>선택 취소</button><details><summary>내 주인공·소품 불러오기</summary><div id="assetDrawList" class="dw-gallery"></div></details></details>
       <details class="dw-layer-panel" id="dwTraceFold"><summary><span class="dw-trace-summary-label">✍️ 따라그리기 · 필요할 때 열기</span><span class="dw-trace-summary-actions"><button type="button" id="dwTraceAssist" class="dw-tool">부분 따라 그리기</button><button type="button" id="dwTraceBgQuick" class="dw-tool">배경에서 따라 그리기</button></span></summary><div id="dwTraceStyle" hidden class="dw-zoom-tools"><strong id="dwTraceStyleName">선택한 따라선 수정</strong><label>선 색 <input type="color" id="dwTraceStyleColor" value="#303038"></label><label>굵기 <input type="range" id="dwTraceStyleWidth" min="1" max="12" value="2"><output id="dwTraceStyleWidthLabel">2</output></label><label>투명도 <input type="range" id="dwTraceStyleOpacity" min="10" max="100" value="100"><output id="dwTraceStyleOpacityLabel">100%</output></label><label>선 수준 <select id="dwTraceStyleLevel"><option value="keep">현재 수준 유지</option><option value="outer">외곽선만</option><option value="basic">기본선</option><option value="detail">자세히</option></select></label><label><input type="checkbox" id="dwTraceStyleClean" checked> 작은 잡선 제거</label><label>채우기 <select id="dwTraceFillMode"><option value="keep">현재 채우기 유지</option><option value="none">채우기 없음</option><option value="all">전체 내부 채우기</option><option value="part">부분 채우기</option></select></label><label>채우기 색 <input type="color" id="dwTraceFillColor" value="#f6b9db"></label><label>채우기 투명도 <input type="range" id="dwTraceFillAlpha" min="0" max="100" value="100"><output id="dwTraceFillLabel">100%</output></label><small>부분 채우기는 미리보기를 만든 뒤 미리보기 그림 안을 눌러 색칠하세요. 적용하면 저장됩니다. 선 투명도와 채우기 투명도는 따로 조절돼요.</small><small id="dwTraceStyleNotice"></small><button type="button" id="dwTraceStylePreview">미리보기</button><img id="dwTraceStylePreviewImage" hidden alt="변경 미리보기" style="max-width:100%;max-height:220px;background:white"><button type="button" id="dwTraceStyleApply" class="primary">적용</button><small>선택한 개별 또는 묶음 따라선만 변경해요.</small></div><div id="dwTracePanelHome">      <div id="dwPreciseTools" class="dw-zoom-tools" hidden style="background:#f3e9ff" aria-label="정밀 오리기 도구">
         <div id="dwTraceSettings" hidden style="flex:1 0 100%;padding:8px;background:white;border-radius:10px"><b>따라 그리기 수준</b> <select id="dwTraceLevel" style="width:auto;max-width:100%;padding:6px"><option value="outer">외곽선만</option><option value="basic" selected>기본선</option><option value="detail">자세히</option></select> <label><input type="checkbox" id="dwTraceClean" checked> 작은 잡선 제거</label><br><label><input type="checkbox" id="dwTraceHideSource" checked> 완료 후 원본 밑그림 숨기기</label><small id="dwTraceBgHint" hidden> · 배경은 그대로 유지해요. 배경의 외곽선만은 뚜렷한 경계를 추출해요.</small><br><span id="dwTraceInk" class="hint"></span><small> · 위에서 연필 색과 굵기를 바꿀 수 있어요.</small></div><strong id="dwPreciseTitle">✂ 펜슬 정밀 오리기</strong><button type="button" id="dwPreciseUndo">↶ 구간 취소</button><button type="button" id="dwPreciseReset">다시 그리기</button><button type="button" id="dwPreciseShow">👁 미리보기</button><button type="button" id="dwPreciseDone" class="primary">✅ 오리기 완료</button><button type="button" id="dwPreciseCancel">취소</button><small id="dwPreciseHelp">그림은 오리기 동안 자동 고정됩니다. 마지막 점부터 이어 그려 시작점까지 돌아오세요. 확대·화면 이동 중에도 선이 유지돼요.</small>
       </div>
@@ -1383,7 +1387,7 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
           </div>
           <label class="block" for="customPropEmoji">✏️ 원하는 이모지 소품도 추가</label>
           <div class="btns"><input id="customPropEmoji" type="text" maxlength="8" placeholder="예: 🌻 🐉 🚀" style="max-width:180px"><button id="addCustomEmoji" class="secondary" type="button">➕ 이모지 넣기</button></div>
-          <label class="block" for="customPropFile">🖼️ 내 소품 추가하기 (사진·그림 파일)</label><input id="customPropFile" type="file" accept="image/*"><p class="hint">준비된 소품에 없는 물건도 그림 파일로 추가할 수 있어요. 사진은 투명 배경 PNG를 추천합니다. 기본 소품은 SVG 그림 자체의 색이 변합니다. 추가한 이모지·사진은 색상 변경이 제한됩니다.</p>
+          <details><summary>🎨 내가 만든 소품·주인공 넣기</summary><div id="assetComicList" class="dw-gallery"></div></details><label class="block" for="customPropFile">🖼️ 내 소품 추가하기 (사진·그림 파일)</label><input id="customPropFile" type="file" accept="image/*"><p class="hint">준비된 소품에 없는 물건도 그림 파일로 추가할 수 있어요. 사진은 투명 배경 PNG를 추천합니다. 기본 소품은 SVG 그림 자체의 색이 변합니다. 추가한 이모지·사진은 색상 변경이 제한됩니다.</p>
         </div>
         <p id="princessColorInfo" class="hint" hidden>👑 고화질 공주의 얼굴·드레스·왕관은 한 장의 완성 그림이므로, 원래 색을 정확하게 바꿀 수 없어요. 옷 색을 바꾸는 대신 장식 소품의 색과 배경을 선택해 주세요.</p>
         <div class="grid2" id="characterColorControls">
@@ -1506,15 +1510,15 @@ label.block{display:block;font-weight:850;font-size:14px;margin:8px 0 6px}input[
     </div>
   </section>
 
-  <div class="footer">나만의 웹툰 창작극장 C4.5.36.4.27 · 그림 자원 활용</div>
+  <div class="footer">나만의 웹툰 창작극장 C4.5.36.4.29 · 그림 자원 활용</div>
 </div>
 <div id="toast"></div>
 
 
 <script defer src="rose-style-assets.js"></script>
 <script defer src="studio-prop-art.js?v=45331"></script>
-<script defer src="app-core.js?v=4536427"></script>
-<script defer src="drawing-workshop.js?v=4536427"></script>
+<script defer src="app-core.js?v=4536429"></script>
+<script defer src="drawing-workshop.js?v=4536429"></script>
 <script defer src="fixed-princess.js?v=4522"></script>
 <script defer src="princess-assembly.js?v=45364"></script>
 </body>

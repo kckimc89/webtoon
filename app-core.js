@@ -547,7 +547,7 @@ function renderCharacterChoices(){
    const h={id:'custom',emoji:'🖍',name:item.name||'내 그림'};
    const card=document.createElement('div');card.className='dw-hero-item';
    addCard(card,h,item.name||'내 그림','내가 만든 주인공',settings.hero==='custom'&&settings.custom===item.preview,()=>{settings.hero='custom';settings.custom=item.preview;settings.studioPrincess=false;settings.studioRecipe=null;renderCharacterChoices()},item.preview);
-   const remove=document.createElement('button');remove.type='button';remove.className='dw-remove-hero';remove.textContent='등록 해제';remove.onclick=()=>window.webtoonDrawingUnregister?.(item.id);card.append(remove);root.append(card);
+   const remove=document.createElement('button');remove.type='button';remove.className='dw-remove-hero';remove.textContent=item.id.startsWith('asset-')?'보관함 관리':'등록 해제';remove.onclick=()=>item.id.startsWith('asset-')?switchView('studio'):window.webtoonDrawingUnregister?.(item.id);card.append(remove);root.append(card);
   });
  }else if(settings.custom){
   const h={id:'custom',emoji:'🖍',name:'내 그림'};
@@ -2183,7 +2183,7 @@ syncEditor=function(){previousSyncEditor();updateQuickControls();};
 
 // C4.5.9: One source of truth for installed version; manifest supplied with each ZIP.
 // A GitHub Pages deployment must publish BOTH index.html and version.json in the same folder.
-const WEBTOON_APP_VERSION='4.5.36.4.27';
+const WEBTOON_APP_VERSION='4.5.36.4.29';
 let latestPublishedVersion=null;
 let initialVersionCheck=true;
 let versionCheckInFlight=false;

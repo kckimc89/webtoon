@@ -26,7 +26,7 @@ let cutoutEdit=null;
 const touchPoints=new Map();let gesture=null;
 // Character extraction is only enabled inside the comic editor, never in free drawing.
 let precise=null, precisePointer=null, preciseBusy=false;
-let comicSelectBox=null;const comicGuide=cv();comicGuide.id='dwComicSelectionGuide';comicGuide.setAttribute('aria-hidden','true');Object.assign(comicGuide.style,{position:'absolute',left:'0',top:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'2'});C.parentElement.appendChild(comicGuide);const CG=comicGuide.getContext('2d');
+let assetDraft=null;let comicSelectBox=null;const comicGuide=cv();comicGuide.id='dwComicSelectionGuide';comicGuide.setAttribute('aria-hidden','true');Object.assign(comicGuide.style,{position:'absolute',left:'0',top:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'2'});C.parentElement.appendChild(comicGuide);const CG=comicGuide.getContext('2d');
 function clearComicGuide(){CG.clearRect(0,0,W,H)}
 function showComicGuide(){
  clearComicGuide();if(!comicSelectBox)return;
@@ -58,7 +58,7 @@ function heroSrc(id,emotion){if(HQ[id+'|'+emotion])return HQ[id+'|'+emotion];try
 if(typeof premiumPrincessImages!=='undefined'&&premiumPrincessImages[id]?.base)return premiumPrincessImages[id].base;
 const hero=heroes.find(q=>q.id===id);return hero?princessThumb(hero):null}catch(e){console.warn(e);return null}}
 function propSrc(key){try{return typeof premiumPropImages!=='undefined'?premiumPropImages[key]:null}catch(e){return null}}
-function layerName(e){if(e.isDrawingBackground)return '🖼 그림판 배경';if(e.traceGroup)return '✍️ 따라선 묶음 ('+e.traceGroup.length+'개)';if(e.traceGuide)return '✍️ 따라그리기 선';if(e.premiumKey)return '💎 '+e.premiumKey;if(e.origin)return (names[e.origin]||'주인공')+' · '+(e.expression||'기뻐요');if(e.kind==='shape')return (shapeNames[e.shape]||'도형')+' 도형';return e.comicCutout?'🎨 내가 그린 주인공':e.template?'연습 밑그림':'가져온 그림'}
+function layerName(e){if(e.isDrawingBackground)return '🖼 그림판 배경';if(e.createdAsset)return '🎨 '+(e.assetName||'만든 객체');if(e.traceGroup)return '✍️ 따라선 묶음 ('+e.traceGroup.length+'개)';if(e.traceGuide)return '✍️ 따라그리기 선';if(e.premiumKey)return '💎 '+e.premiumKey;if(e.origin)return (names[e.origin]||'주인공')+' · '+(e.expression||'기뻐요');if(e.kind==='shape')return (shapeNames[e.shape]||'도형')+' 도형';return e.comicCutout?'🎨 내가 그린 주인공':e.template?'연습 밑그림':'가져온 그림'}
 function activeCutoutElement(){const e=selected();return e&&e.kind==='image'&&e.comicCutout?e:null}
 function selectedImageElement(){const e=selected();return e&&e.kind==='image'?e:null}
 async function elementImage(e){
@@ -214,6 +214,8 @@ async function commitTraceObject(){
 }
 async function preciseFinish(preview){if(preciseBusy||precisePointer!==null)return;preciseBusy=true;imageActionUi();try{const trace=preciseAction()==='trace';const q=trace?await traceOutlineCanvas(precise):await preciseResult();if(precise!==q.session)return;const art=q.out;const src=art.toDataURL('image/png');if(preview){$('dwPrecisePreviewImage').src=src;$('dwPrecisePreview').hidden=false;return}releasePreciseLock();remember();if(trace){const hideSource=!q.e.isDrawingBackground&&$('dwTraceHideSource').checked;if(hideSource)q.e.visible=false;const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:0,flip:false,opacity:1,visible:true,locked:false,aboveInk:true,traceGuide:true,traceBase:q.traceBase,traceWidth:q.traceWidth,traceColor:q.traceColor,traceRecipe:q.traceRecipe,traceLevel:q.traceLevel,traceClean:q.traceClean};els.push(n);cache.set(n.id,art);sel=n.id;preciseCancel();setMode('select');msg(hideSource?'따라선을 맨앞에 만들고 밑그림을 숨겼어요. 그림 층 관리에서 다시 볼 수 있어요.':'따라선을 맨앞에 만들었어요. 밑그림은 그대로 남아 있어요.');}else{if(!q.e.isDrawingBackground)q.e.visible=false;const n={id:eId(),kind:'image',src,x:q.x,y:q.y,w:q.w,h:q.h,rotation:q.e.rotation||0,flip:!!q.e.flip,opacity:1,visible:true,locked:false,aboveInk:!!q.e.aboveInk};els.push(n);cache.set(n.id,q.out);sel=n.id;preciseCancel();msg('오려낸 그림을 추가했어요. 원본은 보존했어요.')}}catch(e){msg(e.message)}finally{preciseBusy=false;imageActionUi()}}
 function imageActionUi(){
+ $('dwAssetSave').disabled=!!precise||!!cutoutEdit||tool!=='select'||!selected()||!!selected()?.isDrawingBackground||selected()?.visible===false;
+ $('dwAssetCancel').hidden=tool!=='assetLasso';
  const chosen=selectedImageElement(),cropping=(tool==='imageCropRect'||tool==='imageCropLasso');
  const free=$('dwCropImageFree'),rect=$('dwCropImageRect'),traceBtn=$('dwTraceAssist'),done=$('dwFinishCrop'),bg=$('dwSetSelectedAsBg'),reg=$('dwRegisterBg'),status=$('dwImageActionStatus');
  if(free)free.disabled=!chosen||!!precise;
@@ -420,11 +422,12 @@ function drawBubbleLetters(c,e){
 function drawEl(c,e){c.save();c.globalAlpha=e.opacity??1;c.translate(e.x,e.y);c.rotate(e.rotation||0);c.scale(e.flip?-1:1,1);if(e.kind==='shape'){shapePath(c,e);if(e.fill!==null){c.fillStyle=e.fill||'#e6a5d5';c.fill()}if(e.stroke!==null){c.strokeStyle=e.stroke||'#805b96';c.lineWidth=5;c.stroke()}if(e.shape==='bubble'&&e.text){drawBubbleLetters(c,e)}}else{const im=cache.get(e.id);if(im){c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(im,-e.w/2,-e.h/2,e.w,e.h)}}c.restore()}
 function compose(c,white=false){c.clearRect(0,0,W,H);if(white){c.fillStyle='white';c.fillRect(0,0,W,H)}drawDrawingBackground(c);c.drawImage(under,0,0);orderedLayers().forEach(e=>{if(e.visible!==false&&layerBand(e)===1)drawEl(c,e)});c.drawImage(paint,0,0);orderedLayers().forEach(e=>{if(e.visible!==false&&layerBand(e)>=2)drawEl(c,e)})}
 function selected(){return els.find(e=>e.id===sel)}
-function setMode(mode){if(mode==='select'){panMode=false;panPointer=null;navTouches.clear();pinch=null;if(panButton){panButton.setAttribute('aria-pressed','false');panButton.textContent='✋ 확대 화면 이동';}}if(mode!=='imageCropLasso'&&precise){releasePreciseLock();precise=null;precisePointer=null;$('dwPrecisePreview').hidden=true;}resetPointerState();tool=mode;document.querySelectorAll('[data-dw-tool]').forEach(b=>b.classList.toggle('active',b.dataset.dwTool===mode));render()}
+function toggleObjectLock(e){if(!e)return;remember();e.locked=!e.locked;if(e.locked&&sel===e.id){sel=null;resetPointerState();}render();}
+function setMode(mode){if(mode!=='assetLasso')clearAssetDraft();if(mode==='select'){panMode=false;panPointer=null;navTouches.clear();pinch=null;if(panButton){panButton.setAttribute('aria-pressed','false');panButton.textContent='✋ 확대 화면 이동';}}if(mode!=='imageCropLasso'&&precise){releasePreciseLock();precise=null;precisePointer=null;$('dwPrecisePreview').hidden=true;}resetPointerState();tool=mode;document.querySelectorAll('[data-dw-tool]').forEach(b=>b.classList.toggle('active',b.dataset.dwTool===mode));render()}
 function listLayers(){traceStyleUi();const root=$('dwLayerList');$('dwTraceManage').hidden=!els.some(e=>e.traceGuide)||!!precise;$('dwTraceMerge').disabled=traceObjects().length<2;$('dwTraceUngroup').disabled=!selected()?.traceGroup;$('dwTraceCommit').disabled=!selected()?.traceGuide||selected()?.visible===false;root.replaceChildren();if(!els.length){root.textContent='그림을 추가하면 이곳에서 각각 선택할 수 있어요.';return}for(const e of orderedLayers().reverse()){
- const row=document.createElement('div');if(precise)row.style.pointerEvents='none';row.className='dw-layer-row'+(sel===e.id?' selected':'');const nm=document.createElement('button');nm.type='button';nm.className='dw-layer-name';nm.textContent=layerName(e);nm.onclick=()=>{if(e.isDrawingBackground)return msg('가져온 그림 활용하기에서 배경 따라그리기 또는 배경 오리기를 눌러 주세요.');sel=e.id;if(e.traceGuide)$('dwTraceFold').open=true;setMode('select')};row.append(nm);
+ const row=document.createElement('div');if(precise||tool==='assetLasso')row.style.pointerEvents='none';row.className='dw-layer-row'+(sel===e.id?' selected':'');const nm=document.createElement('button');nm.type='button';nm.className='dw-layer-name';nm.textContent=layerName(e);nm.onclick=()=>{if(e.isDrawingBackground)return msg('가져온 그림 활용하기에서 배경 따라그리기 또는 배경 오리기를 눌러 주세요.');if(e.locked)return msg('잠긴 그림이에요. 풀기를 누른 뒤 선택해 주세요.');sel=e.id;if(e.traceGuide)$('dwTraceFold').open=true;setMode('select')};row.append(nm);
  const add=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='dw-layer-action';b.textContent=label;b.onclick=act;row.append(b)};
- add(e.visible===false?'보기':'숨기기',()=>{remember();e.visible=e.visible===false;render()});if(e.isDrawingBackground){add('지우기',()=>clearDrawingBackground());root.append(row);continue;}add(e.locked?'풀기':'잠그기',()=>{remember();e.locked=!e.locked;render()});add('앞으로',()=>{sel=e.id;order(1)});add('뒤로',()=>{sel=e.id;order(-1)});add('지우기',()=>remove(e.id));root.append(row)
+ add(e.visible===false?'보기':'숨기기',()=>{remember();e.visible=e.visible===false;render()});if(e.isDrawingBackground){add('지우기',()=>clearDrawingBackground());root.append(row);continue;}add(e.locked?'풀기':'잠그기',()=>toggleObjectLock(e));add('앞으로',()=>{sel=e.id;order(1)});add('뒤로',()=>{sel=e.id;order(-1)});add('지우기',()=>remove(e.id));root.append(row)
  }}
 function showFloating(e){const f=$('dwFloating');if(!f)return;f.hidden=!(e&&tool==='select');if(!e||tool!=='select')return;$('dwFloatingName').textContent=layerName(e)}
 function paintFinishedStroke(){
@@ -432,7 +435,7 @@ function paintFinishedStroke(){
  // Use one 1280px composition for the artwork; only selection edits need full UI.
  if(!document.hidden)compose(X,$('dwShowBackground').checked);
 }
-function render(){stopInk();compose(X,$('dwShowBackground').checked);const e=selected();if(e&&tool==='select'){
+function render(){if(tool==='select'&&selected()?.locked&&!precise)sel=null;stopInk();compose(X,$('dwShowBackground').checked);const e=selected();if(e&&tool==='select'){
  X.save();X.translate(e.x,e.y);X.rotate(e.rotation||0);X.strokeStyle='#7047ad';X.lineWidth=2;X.setLineDash([7,5]);X.strokeRect(-e.w/2-4,-e.h/2-4,e.w+8,e.h+8);X.setLineDash([]);
  const dots=[[-e.w/2,-e.h/2],[e.w/2,-e.h/2],[-e.w/2,e.h/2],[e.w/2,e.h/2]];dots.forEach(([x,y])=>{X.fillStyle='white';X.strokeStyle='#8052bb';X.lineWidth=3;X.beginPath();X.arc(x,y,9,0,2*Math.PI);X.fill();X.stroke()});X.beginPath();X.moveTo(0,-e.h/2);X.lineTo(0,-e.h/2-35);X.stroke();X.beginPath();X.arc(0,-e.h/2-35,11,0,2*Math.PI);X.fillStyle='#f7eafb';X.fill();X.stroke();X.restore();}
  showFloating(e);const detail=$('dwObjectDetails');detail.hidden=!(e&&tool==='select'&&(e.kind==='shape'||e.origin));$('dwObjectControls').hidden=detail.hidden;if(e){$('dwShapeStyling').hidden=e.kind!=='shape';$('dwHeroStyling').hidden=!e.origin;if(e.kind==='shape'){$('dwObjectColor').value=e.fill||'#d76eab';$('dwObjectStroke').value=e.stroke||'#765a91';$('dwNoFill').checked=e.fill===null;$('dwNoStroke').checked=e.stroke===null}if(e.origin)$('dwSelectedHeroMode').value=e.variant||'original'}
@@ -448,9 +451,9 @@ function render(){stopInk();compose(X,$('dwShowBackground').checked);const e=sel
  comicEditUi();imageActionUi();listLayers()}
 // Raw pixels avoid blocking iPad Safari to PNG-encode the whole drawing at every new stroke.
 function snap(){syncCutoutElement();return {a:U.getImageData(0,0,W,H),b:P.getImageData(0,0,W,H),els:clone(els),sel}}
-function remember(){history.push(snap());if(history.length>15)history.shift();redo.length=0}
+function remember(){clearAssetDraft();history.push(snap());if(history.length>15)history.shift();redo.length=0}
 async function refreshImages(){cache.clear();await Promise.all(els.filter(e=>e.kind==='image').map(async e=>{try{if(e.origin)await ensureDrawingHeroArt(e.origin);let src=e.premiumKey?propSrc(e.premiumKey):e.origin?heroSrc(e.origin,e.expression||'기뻐요'):e.src;if(!src)return;let im=await imload(src);if(e.variant==='outline'&&e.origin){im=await imload(await outline(im))}cache.set(e.id,im)}catch(err){console.warn('그림 불러오기 실패',err)}}))}
-async function restore(s){cutoutEdit=null;els=clone(s.els||[]);sel=s.sel||null;U.clearRect(0,0,W,H);P.clearRect(0,0,W,H);if(s.a instanceof ImageData&&s.b instanceof ImageData){U.putImageData(s.a,0,0);P.putImageData(s.b,0,0)}else{const [a,b]=await Promise.all([imload(s.a),imload(s.b)]);U.drawImage(a,0,0,W,H);P.drawImage(b,0,0,W,H)}await refreshImages();render()}
+async function restore(s){clearAssetDraft();cutoutEdit=null;els=clone(s.els||[]);sel=s.sel||null;U.clearRect(0,0,W,H);P.clearRect(0,0,W,H);if(s.a instanceof ImageData&&s.b instanceof ImageData){U.putImageData(s.a,0,0);P.putImageData(s.b,0,0)}else{const [a,b]=await Promise.all([imload(s.a),imload(s.b)]);U.drawImage(a,0,0,W,H);P.drawImage(b,0,0,W,H)}await refreshImages();render()}
 async function undo(a,b){if(!a.length)return;b.push(snap());if(b.length>15)b.shift();await restore(a.pop())}
 $('dwUndo').onclick=()=>{if(precise){precise.strokes.pop();preciseGuide();imageActionUi();return}undo(history,redo).catch(err=>msg(err.message))};$('dwRedo').onclick=()=>{if(precise)return;undo(redo,history).catch(err=>msg(err.message))};
 function pt(ev){const r=C.getBoundingClientRect();return {x:(ev.clientX-r.left)*W/r.width,y:(ev.clientY-r.top)*H/r.height}}
@@ -572,12 +575,13 @@ function resetPointerState(){
 function down(ev){
  if(panMode&&zoomRatio>1)return;
  if(tool==='imageCropLasso'){preciseStart(ev);return;}
- if(tool==='comicCrop'||tool==='comicLasso'||tool==='imageCropRect'||tool==='imageCropLasso'){
+ if(tool==='assetLasso'||tool==='comicCrop'||tool==='comicLasso'||tool==='imageCropRect'||tool==='imageCropLasso'){
+  if(tool==='assetLasso')clearAssetDraft();
   if(tool==='comicCrop'||tool==='comicLasso'){if(!comic)return;}ev.preventDefault();if(comicSelectBox)return;
   // Ignore a palm/finger while Apple Pencil is active in the cutout tool.
   if(ev.pointerType==='touch'&&Date.now()-lastPencilAt<650)return;
   if(ev.pointerType==='pen')lastPencilAt=Date.now();
-  const p=pt(ev);comicSelectBox={mode:(tool==='comicLasso'||tool==='imageCropLasso')?'lasso':'rect',id:ev.pointerId,start:p,end:p,points:[p]};
+  const p=pt(ev);comicSelectBox={mode:(tool==='assetLasso'||tool==='comicLasso'||tool==='imageCropLasso')?'lasso':'rect',id:ev.pointerId,start:p,end:p,points:[p]};
   try{C.setPointerCapture(ev.pointerId)}catch(_){}showComicGuide();return
  }
  // Never allow a palm to replace an active Pencil stroke. Delay touch drawing
@@ -606,7 +610,7 @@ function down(ev){
   let e=selected();let action=canSelect(e)?hitHandle(e,p):null;if(!action){e=pick(p);action=e?'move':null}sel=e?.id||null;drag=null;if(e&&!e.locked){remember();const a=localPt(e,p);drag={action,p,ox:e.x,oy:e.y,ow:e.w,oh:e.h,angle:e.rotation||0,startAngle:Math.atan2(p.y-e.y,p.x-e.x),dist:Math.hypot(a.x,a.y)}}
  }else{remember();if(tool==='bucket'){flood(p);active=null;render()}else{const cutoutNow=editingCutout();if(!cutoutNow&&tool==='eraser')prepareInk();clearLive();pen(p,p);if(!cutoutNow&&tool==='eraser')drawInkFrame()}}if(tool==='select')render()}
 let objectFrame=0;function scheduleObjectRender(){if(!objectFrame)objectFrame=requestAnimationFrame(()=>{objectFrame=0;render()})}
-function move(ev){if(panMode&&zoomRatio>1)return;if(tool==='imageCropLasso'){if(ev.pointerId===precisePointer){ev.preventDefault();preciseSample(ev);preciseGuide();}return;}if(tool==='comicCrop'||tool==='comicLasso'||tool==='imageCropRect'||tool==='imageCropLasso'){
+function move(ev){if(panMode&&zoomRatio>1)return;if(tool==='imageCropLasso'){if(ev.pointerId===precisePointer){ev.preventDefault();preciseSample(ev);preciseGuide();}return;}if(tool==='assetLasso'||tool==='comicCrop'||tool==='comicLasso'||tool==='imageCropRect'||tool==='imageCropLasso'){
  if(comicSelectBox&&ev.pointerId===comicSelectBox.id){
   ev.preventDefault();const p=pt(ev);comicSelectBox.end=p;
   if(comicSelectBox.mode==='lasso'){
@@ -639,7 +643,7 @@ function move(ev){if(panMode&&zoomRatio>1)return;if(tool==='imageCropLasso'){if(
 function end(ev){
  if(panMode&&zoomRatio>1)return;
  if(tool==='imageCropLasso'){preciseEnd(ev);return;}
- if(tool==='comicCrop'||tool==='comicLasso'||tool==='imageCropRect'||tool==='imageCropLasso'){
+ if(tool==='assetLasso'||tool==='comicCrop'||tool==='comicLasso'||tool==='imageCropRect'||tool==='imageCropLasso'){
   if(!comicSelectBox||comicSelectBox.id!==ev.pointerId)return;
   ev.preventDefault();
   if(ev.type==='pointercancel'){comicSelectBox=null;clearComicGuide();if(tool==='imageCropRect'||tool==='imageCropLasso'){finishImageCrop(true)}else msg('선택이 취소됐어요. 다시 둘러 그려 주세요.');return}
@@ -647,6 +651,7 @@ function end(ev){
   if(b.mode==='lasso'&&Math.hypot(p.x-b.points.at(-1).x,p.y-b.points.at(-1).y)>1)b.points.push(p);
   comicSelectBox=null;clearComicGuide();
   if(tool==='imageCropRect'||tool==='imageCropLasso'){cropSelectedImage(b).catch(err=>msg('그림 오리기 오류: '+err.message)).finally(()=>finishImageCrop(false));return}
+  if(tool==='assetLasso'){try{previewAsset(b.points)}catch(err){msg(err.message)}return;}
   comicExtract(b).catch(err=>msg('주인공 선택 오류: '+err.message));return
  }
  touchPoints.delete(ev.pointerId);
@@ -764,7 +769,7 @@ document.addEventListener('visibilitychange',()=>{
  }
 });
 // Tabs change while Safari still thinks Pencil is down: clear input capture only.
-document.addEventListener('webtoon:beforeviewchange',()=>{
+document.addEventListener('webtoon:beforeviewchange',()=>{if(tool==='assetLasso')setMode('select');
  if(active!==null||comicSelectBox)resetPointerState();
 });
 document.addEventListener('webtoon:viewchange',ev=>{
@@ -848,8 +853,8 @@ const all=()=>tx('readonly',s=>s.getAll());
 async function save(silent=false){const entry={id:currentId||'drawing-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:$('dwName').value.trim()||'내 그림',preview:previewPng(),under:under.toDataURL(),paint:paint.toDataURL(),outline:null,elements:clone(els),updated:Date.now()};const prev=currentId?await tx('readonly',s=>s.get(currentId)):null;if(prev?.registered)entry.registered=true;await tx('readwrite',s=>s.put(entry));currentId=entry.id;await galleryRefresh();if(!silent)msg('그림과 편집 상태를 보관함에 저장했어요!');return entry}
 $('dwSave').onclick=()=>save().catch(e=>msg('저장 실패: '+e.message));
 async function openSaved(item){if(!confirm('저장한 그림을 다시 열까요? 저장하지 않은 작업은 사라집니다.'))return;const [a,b]=await Promise.all([imload(item.under||cv().toDataURL()),imload(item.paint||cv().toDataURL())]);U.clearRect(0,0,W,H);P.clearRect(0,0,W,H);U.drawImage(a,0,0,W,H);P.drawImage(b,0,0,W,H);els=clone(item.elements||[]);await refreshImages();sel=null;currentId=item.id;history=[];redo=[];$('dwName').value=item.name;resetDrawingZoom();setMode('select');msg('저장한 그림을 다시 열었어요.')}
-async function registry(){try{window.webtoonDrawingHeroes=(await all()).filter(q=>q.registered).sort((a,b)=>b.updated-a.updated).map(q=>({id:q.id,name:q.name,preview:q.preview}));if(typeof renderCharacterChoices==='function')renderCharacterChoices()}catch(e){console.warn(e)}}
-window.webtoonDrawingUnregister=async function(id){if(!confirm('주인공 선택 목록에서 등록을 해제할까요? 원본과 웹툰은 남아요.'))return;const item=await tx('readonly',s=>s.get(id));if(!item)return;item.registered=false;await tx('readwrite',s=>s.put(item));await registry();await galleryRefresh()};
+async function registry(){try{window.webtoonDrawingHeroes=(await all()).filter(q=>q.registered).sort((a,b)=>b.updated-a.updated).map(q=>({id:q.id,name:q.name,preview:q.preview}));window.webtoonDrawingHeroes.push(...(await assetAll()).filter(q=>q.kind==='hero').map(q=>({id:q.id,name:q.name,preview:q.preview})));if(typeof renderCharacterChoices==='function')renderCharacterChoices()}catch(e){console.warn(e)}}
+window.webtoonDrawingUnregister=async function(id){if(!confirm('주인공 선택 목록에서 등록을 해제할까요? 원본과 웹툰은 남아요.'))return;if(id.startsWith('asset-'))return msg('주인공·소품 보관함에서 관리해 주세요.');const item=await tx('readonly',s=>s.get(id));if(!item)return;item.registered=false;await tx('readwrite',s=>s.put(item));await registry();await galleryRefresh()};
 async function register(item){item.registered=true;await tx('readwrite',s=>s.put(item));await registry();await galleryRefresh();settings.custom=item.preview;settings.hero='custom';settings.studioPrincess=false;settings.studioRecipe=null;if(typeof renderCharacterChoices==='function')renderCharacterChoices();if(typeof switchView==='function')switchView('make');msg('내 그림을 웹툰 주인공으로 등록했어요!')}
 $('dwWebtoon').onclick=async()=>{try{await register(await save(true))}catch(e){msg('주인공 등록 실패: '+e.message)}};
 async function galleryRefresh(){const box=$('dwGallery');box.replaceChildren();let items=await all();items.sort((a,b)=>b.updated-a.updated);if(!items.length){box.textContent='아직 저장한 그림이 없어요.';return}for(const entry of items){const card=document.createElement('div');card.className='dw-card';const img=new Image();img.loading='lazy';img.decoding='async';img.src=entry.preview;img.alt=entry.name;card.append(img);const title=document.createElement('b');title.textContent=entry.name;card.append(title);const buttons=document.createElement('div');buttons.className='actions';const b=(label,fn)=>{let x=document.createElement('button');x.type='button';x.textContent=label;x.onclick=fn;buttons.append(x)};b('계속 그리기',()=>openSaved(entry).catch(err=>msg(err.message)));b('배경 등록',async()=>{try{const name=prompt('배경 이름',entry.name);if(name===null||!name.trim())return;const im=await imload(entry.preview);const c=document.createElement('canvas');c.width=960;c.height=Math.round(960*im.height/im.width);c.getContext('2d').drawImage(im,0,0,c.width,c.height);window.webtoonRegisterBackground({name:name.trim(),src:c.toDataURL('image/jpeg',.86)});msg('웹툰 배경으로 등록했어요.')}catch(err){msg(err.message)}});b(entry.registered?'등록됨':'주인공 등록',()=>register(entry).catch(err=>msg(err.message)));if(entry.registered)b('등록 해제',()=>window.webtoonDrawingUnregister(entry.id));b('삭제',async()=>{if(!confirm('「'+entry.name+'」을 보관함에서 삭제할까요?'))return;await tx('readwrite',s=>s.delete(entry.id));if(currentId===entry.id)currentId=null;await registry();await galleryRefresh()});card.append(buttons);box.append(card)}}
@@ -870,6 +875,57 @@ function comicSelectionPath(ctx,points,x=0,y=0){
  for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x-x,points[i].y-y);
  ctx.closePath();
 }
+// Composite only visible non-background layers, preserving their original stacking.
+function clearAssetDraft(){assetDraft=null;const p=$('dwAssetPreview');if(p)p.hidden=true;}
+function assetMask(points){const c=cv(),g=c.getContext('2d');comicSelectionPath(g,points);g.fill();return c;}
+function previewAsset(points){
+ clearAssetDraft();if(points.length<4)throw Error('원하는 그림을 한 바퀴 둘러 주세요.');
+ const mask=assetMask(points),md=mask.getContext('2d').getImageData(0,0,W,H).data;
+ const combined=cv(),g=combined.getContext('2d'),members=[];let partial=false;
+ const includeColor=$('dwAssetColorLayer').checked;
+ function layer(e){if(e.visible===false||e.isDrawingBackground)return;if(e.kind==='image'&&!cache.has(e.id))throw Error('그림을 불러오는 중이에요. 잠시 뒤 다시 시도해 주세요.');
+  const c=cv(),ctx=c.getContext('2d');drawEl(ctx,e);const d=ctx.getImageData(0,0,W,H).data;let inside=false,outside=false;
+  for(let i=3;i<d.length;i+=4){if(d[i]>0){if(md[i]>0)inside=true;if(md[i]<255)outside=true;}}
+  if(inside){members.push(e);const a=e.rotation||0,rx=(Math.abs(Math.cos(a))*e.w+Math.abs(Math.sin(a))*e.h)/2,ry=(Math.abs(Math.sin(a))*e.w+Math.abs(Math.cos(a))*e.h)/2;if(outside||e.x-rx<0||e.x+rx>W||e.y-ry<0||e.y+ry>H)partial=true;g.drawImage(c,0,0);}
+ }
+ if(includeColor)g.drawImage(under,0,0);
+ const ordered=orderedLayers();ordered.filter(e=>layerBand(e)===1).forEach(layer);g.drawImage(paint,0,0);ordered.filter(e=>layerBand(e)>=2).forEach(layer);
+ g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0);g.globalCompositeOperation='source-over';
+ const q=trimTrace(combined);const src=q.out.toDataURL('image/png');
+ assetDraft={...q,src,points,members,includeColor,partial};
+ $('dwAssetPreviewImage').src=src;$('dwAssetPreview').hidden=false;$('dwAssetMerge').disabled=partial;
+ $('dwAssetHint').textContent=partial?'일부만 걸친 객체가 있어요. 원본 유지로 만들거나 그림 전체를 다시 둘러 주세요.':'배경을 제외한 투명 객체입니다. 원본 유지 또는 합치기를 선택하세요.';
+}
+function commitAsset(merge){
+ const d=assetDraft;if(!d||tool!=='assetLasso')return;if(merge&&d.partial)return;
+ remember();if(merge){for(const ctx of (d.includeColor?[P,U]:[P])){ctx.save();comicSelectionPath(ctx,d.points);ctx.clip();ctx.clearRect(0,0,W,H);ctx.restore();}els=els.filter(e=>!d.members.includes(e));d.members.forEach(e=>cache.delete(e.id));}
+ const e={id:eId(),kind:'image',src:d.src,x:d.x,y:d.y,w:d.w,h:d.h,rotation:0,flip:false,opacity:1,visible:true,locked:false,aboveInk:true,createdAsset:true,comicCutout:true};els.push(e);cache.set(e.id,d.out);sel=e.id;setMode('select');msg('하나의 객체를 만들었어요. 선택 객체 보관으로 주인공·소품을 저장할 수 있어요.');
+}
+$('dwAssetLasso').onclick=()=>{if(precise||cutoutEdit)return msg('현재 편집부터 끝내 주세요.');clearAssetDraft();setMode('select');sel=null;setMode('assetLasso');msg('만들고 싶은 그림 전체를 펜슬로 둘러 주세요.');};
+$('dwAssetCancel').onclick=()=>setMode('select');
+$('dwAssetCopy').onclick=()=>commitAsset(false);$('dwAssetMerge').onclick=()=>commitAsset(true);
+$('dwAssetColorLayer').onchange=()=>{if(assetDraft){const points=assetDraft.points;try{previewAsset(points)}catch(e){msg(e.message)}}};
+const ASSET_DB='webtoon-custom-assets-v1';
+async function assetTx(mode,fn){const db=await new Promise((ok,no)=>{const r=indexedDB.open(ASSET_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('assets',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});try{return await new Promise((ok,no)=>{const t=db.transaction('assets',mode),r=fn(t.objectStore('assets'));t.oncomplete=()=>ok(r.result);t.onabort=()=>no(t.error);t.onerror=()=>no(t.error);})}finally{db.close()}}
+const assetAll=()=>assetTx('readonly',s=>s.getAll());
+async function saveAsset(){
+ const e=selected();if(!e||e.isDrawingBackground||e.visible===false||precise||cutoutEdit)return;
+ const kind=$('dwAssetKind').value;
+ const name=prompt('이름을 붙여 주세요.',e.assetName||'나의 '+(kind==='1'?'주인공':'소품'));if(!name?.trim())return;
+ // Render the object itself (not the full drawing or its background).
+ if(e.kind==='image')await elementImage(e);if(selected()!==e)return;
+ const c=document.createElement('canvas'),a=e.rotation||0,w=Math.ceil(Math.abs(Math.cos(a))*e.w+Math.abs(Math.sin(a))*e.h+12),h=Math.ceil(Math.abs(Math.sin(a))*e.w+Math.abs(Math.cos(a))*e.h+12),scale=Math.min(2,1280/Math.max(w,h));c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);const g=c.getContext('2d');g.scale(scale,scale);drawEl(g,{...e,x:w/2,y:h/2});
+ const item={id:'asset-'+Date.now()+'-'+Math.random().toString(36).slice(2),name:name.trim().slice(0,40),kind:kind==='1'?'hero':'prop',preview:c.toDataURL('image/png'),w:c.width,h:c.height,updated:Date.now()};
+ await assetTx('readwrite',s=>s.put(item));await registry();await assetRefresh();msg('나만의 '+(kind==='1'?'주인공':'소품')+'으로 보관했어요!');
+}
+$('dwAssetSave').onclick=()=>saveAsset().catch(e=>msg(e.message));
+async function useAsset(item){if(precise||cutoutEdit||tool==='assetLasso')return msg('현재 편집부터 끝내 주세요.');const im=await imload(item.preview);if(precise||cutoutEdit||tool==='assetLasso')return;const k=Math.min(220/item.w,220/item.h);const e=add({src:item.preview,w:item.w*k,h:item.h*k,createdAsset:true,assetName:item.name,aboveInk:true,comicCutout:true});cache.set(e.id,im);render();switchView('draw');}
+async function assetRefresh(){const items=(await assetAll()).sort((a,b)=>b.updated-a.updated);for(const id of ['assetStudioList','assetDrawList','assetComicList']){const root=$(id);root.replaceChildren();if(!items.length){root.textContent='아직 만든 주인공·소품이 없어요.';continue;}for(const item of items){const card=document.createElement('div');card.className='dw-card';const image=new Image();image.src=item.preview;image.alt=item.name;image.loading='lazy';const title=document.createElement('b');title.textContent=(item.kind==='hero'?'👑 ':'🎁 ')+item.name;card.append(image,title);const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>Promise.resolve().then(fn).catch(e=>msg(e.message));card.append(b)};
+ if(id==='assetComicList')button('이 컷에 넣기',()=>addProp(item.name,item.preview));else button('그림판에 추가',()=>useAsset(item));
+ if(id==='assetStudioList'){if(item.kind==='hero')button('웹툰 주인공으로',()=>{settings.hero='custom';settings.custom=item.preview;settings.studioPrincess=false;settings.studioRecipe=null;switchView('make');renderCharacterChoices()});button('PNG 저장',()=>{const a=document.createElement('a');a.href=item.preview;a.download=item.name+'.png';a.click()});button('삭제',async()=>{if(!confirm('보관한 객체만 삭제할까요? 사용한 작품은 남아요.'))return;await assetTx('readwrite',s=>s.delete(item.id));await registry();await assetRefresh()});}root.append(card);}}}
+$('assetStart').onclick=()=>{switchView('draw');$('dwAssetFold').open=true;};
+document.addEventListener('webtoon:viewchange',e=>{if(['studio','draw','edit','make'].includes(e.detail?.id))assetRefresh().catch(err=>console.warn(err));});
+assetRefresh().catch(err=>console.warn(err));
 async function comicExtract(box){
  if(!comic)return;
  let points;
